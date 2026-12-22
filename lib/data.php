@@ -108,8 +108,23 @@ function rows($sql, $a = []) { if (!db()) return []; $q = db()->prepare($sql); $
 function cat_counts() { static $c; return $c ??= array_column(rows('SELECT cat, COUNT(*) n FROM parts GROUP BY cat'), 'n', 'cat'); }
 
 /* without the price list the browser asks the public NHTSA service for models */
-function makes_for($y) { return array_column(rows('SELECT DISTINCT make v FROM vehicles WHERE year=? ORDER BY make COLLATE NOCASE', [$y]), 'v') ?: MAKES; }
-function models_for($y, $make) { return array_column(rows('SELECT DISTINCT model v FROM vehicles WHERE year=? AND make=? COLLATE NOCASE ORDER BY model COLLATE NOCASE', [$y, $make]), 'v'); }
+/* lib/vehicles.json: make > model > [year ranges, engines], engine = [fuel, litres, cylinders, hp, from, to].
+   Built from US EPA fuel economy and test car data and the Canadian Vehicle Specifications. */
+function vehicles() { static $v; return $v ??= json_decode(file_get_contents(__DIR__ . '/vehicles.json'), true) ?: []; }
+function sold($model, $y) { foreach ($model[0] as [$a, $b]) if ($y >= $a && $y <= $b) return true; return false; }
+function makes_for($y) { return array_keys(array_filter(vehicles(), fn($m) => (bool) array_filter($m, fn($x) => sold($x, $y)))); }
+function models_for($y, $make) { return array_map('strval', array_keys(array_filter(vehicles()[$make] ?? [], fn($x) => sold($x, $y)))); }
+/* [fuel => [[value, years]]] */
+function engines_for($y, $make, $model) {
+  $out = []; $names = ['G' => 'Gasoline', 'H' => 'Hybrid', 'D' => 'Diesel', 'E' => 'Electric'];
+  foreach (vehicles()[$make][$model][1] ?? [] as [$f, $l, $c, $hp, $a, $b]) {
+    if ($y < $a || $y > $b) continue;
+    $t = $f === 'E' ? 'Electric' : number_format($l, 1) . 'L' . ($c ? " $c-cyl" : '') . ['G' => '', 'H' => ' hybrid', 'D' => ' diesel'][$f];
+    if ($hp) $t .= ", $hp hp (" . round($hp * 0.7457) . ' kW)';
+    $out[$names[$f]][$t] = [$t, $a === $b ? "$a" : "$a to $b"];
+  }
+  return array_map('array_values', $out);
+}
 
 function norm_model($m, $make) {
   $m = preg_replace('/[^A-Z0-9]/', '', strtoupper($m)); $k = preg_replace('/[^A-Z0-9]/', '', strtoupper($make));
@@ -119,14 +134,15 @@ function norm_model($m, $make) {
 function model_fits($vehicle, $part) {
   if ($part === '' || $vehicle === '') return false;
   if ($vehicle === $part) return true;
-  foreach (['COROLLACROSS', 'COROLLAIM', 'ROGUESPORT', 'OUTLANDERSPORT', 'ECLIPSECROSS', 'CIVICDELSOL', 'PRIUSC', 'PRIUSV', 'TRANSITCONNECT', 'BRONCOSPORT'] as $x)
+  foreach (['COROLLACROSS', 'COROLLAIM', 'ROGUESPORT', 'OUTLANDERSPORT', 'ECLIPSECROSS', 'CIVICDELSOL', 'PRIUSC', 'PRIUSV', 'TRANSITCONNECT', 'BRONCOSPORT', 'BLAZEREV', 'EQUINOXEV', 'SILVERADOEV', 'SIERRAEV', 'MUSTANGMACHE', 'ENCOREGX', 'CAMRYSOLARA', 'RANGEROVERSPORT', 'RANGEROVEREVOQUE', 'RANGEROVERVELAR'] as $x)
     if (str_starts_with($vehicle, $x) !== str_starts_with($part, $x)) return false;
   return strlen($part) >= 3 && str_starts_with($vehicle, $part);
 }
 /* catalogue names (mk, md) that belong to one vehicle */
 function vehicle_models($make, $model) {
   $mk = in_array($make, ['Dodge', 'Ram'], true) ? ['Dodge', 'Ram'] : [$make]; $v = norm_model($model, $make); $out = [];
+  $also = ['MX5MIATA' => 'MIATA', 'CK1500' => 'C1500', 'CK2500' => 'C2500', 'CK3500' => 'C3500', 'ROGUESPORT' => 'QASHQAI', 'QASHQAI' => 'ROGUESPORT', 'OPTIMA' => 'MAGENTIS', 'MAGENTIS' => 'OPTIMA', 'ALLURE' => 'LACROSSE', 'TJ' => 'WRANGLER'][$v] ?? '';
   foreach (rows("SELECT DISTINCT mk, md FROM parts WHERE md<>'' AND mk COLLATE NOCASE IN (" . implode(',', array_fill(0, count($mk), '?')) . ')', $mk) as $r)
-    if (model_fits($v, norm_model($r['md'], $r['mk']))) $out[] = $r['md'];
+    if (model_fits($v, $p = norm_model($r['md'], $r['mk'])) || ($also && model_fits($also, $p))) $out[] = $r['md'];
   return array_values(array_unique($out));
 }
