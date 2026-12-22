@@ -13,7 +13,20 @@
 
   const menu = $('.menu');
   menu.onclick = () => menu.setAttribute('aria-expanded', $('#nav').classList.toggle('open'));
-  if (matchMedia('(max-width:820px)').matches) $('aside details')?.removeAttribute('open');
+  const mega = $('.mega'), mb = $('.mega>button');
+  const setMega = v => { mega.classList.toggle('open', v); mb.setAttribute('aria-expanded', v); };
+  mb.onclick = () => setMega(!mega.classList.contains('open'));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && mega.classList.contains('open')) { setMega(false); mb.focus(); } });
+  document.addEventListener('click', e => { if (!e.target.closest('.mega')) setMega(false); });
+  $$('#nav>a').forEach(a => a.addEventListener('click', () => { $('#nav').classList.remove('open'); menu.setAttribute('aria-expanded', false); }));
+
+  const tabs = $$('[role=tab]');
+  const pick = t => tabs.forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')).hidden = !on; });
+  tabs.forEach((t, i) => {
+    t.onclick = () => pick(t);
+    t.onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!d) return; const n = tabs[(i + d + tabs.length) % tabs.length]; pick(n); n.focus(); };
+  });
+  if (matchMedia('(max-width:980px)').matches) $('aside details')?.removeAttribute('open');
   $('#sort')?.addEventListener('change', e => e.target.form.submit());
 
   let timer;
@@ -63,6 +76,17 @@
     } catch { say('The VIN service does not answer. Choose your vehicle above, or call us.', true); }
   });
 
+  const deliver = (e, subject, text) => {
+    if (e.submitter?.value === 'mail') location.href = `mailto:info@jpparts.ca?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+    else window.open('https://wa.me/12896374422?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  };
+  $('#trade')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = id => $('#t-' + id).value.trim(), err = $('.err'), miss = ['biz', 'name', 'phone'].find(k => !v(k)); err.textContent = '';
+    if (miss) { err.textContent = 'Fill in your business name, your name and a phone number.'; $('#t-' + miss).focus(); return; }
+    deliver(e, 'Trade pricing request from ' + v('biz'), ['Trade pricing request for JP Auto Parts', '', 'Business: ' + v('biz'), 'Type: ' + v('type'), 'Name: ' + v('name'), 'Phone: ' + v('phone'), v('note') && '\nWe buy most: ' + v('note')].filter(x => x || x === '').join('\n').trim());
+  });
+
   const box = $('#lines'); if (!box) return;
   const draw = () => {
     const l = list(); box.replaceChildren();
@@ -87,9 +111,8 @@
     const l = list(), err = $('.err'); err.textContent = '';
     if (!val('name') || !val('phone')) { err.textContent = 'Fill in your name and phone number so we can answer.'; $(val('name') ? '#r-phone' : '#r-name').focus(); return; }
     if (!l.length && !val('note')) { err.textContent = 'Add a part, or describe what you need.'; $('#r-note').focus(); return; }
-    const t = ['Parts request for JP Auto Parts', '', 'Name: ' + val('name'), 'Phone: ' + val('phone'), val('car') && 'Vehicle: ' + val('car'), val('get'), '',
+    const t = ['Parts request for JP Auto Parts', '', val('biz') && 'Business: ' + val('biz'), 'Name: ' + val('name'), 'Phone: ' + val('phone'), val('car') && 'Vehicle: ' + val('car'), val('get'), '',
       ...l.map(x => `${x.q} x ${x.b} ${x.n}, ${x.d}, ${money(x.p)} each`), l.length ? 'Total before tax: ' + money(l.reduce((s, x) => s + x.p * x.q, 0)) : null, val('note') ? '\n' + val('note') : null].filter(x => x || x === '').join('\n');
-    if (e.submitter?.value === 'mail') location.href = `mailto:info@jpparts.ca?subject=${encodeURIComponent('Parts request from ' + val('name'))}&body=${encodeURIComponent(t)}`;
-    else window.open('https://wa.me/12896374422?text=' + encodeURIComponent(t), '_blank', 'noopener');
+    deliver(e, 'Parts request from ' + (val('biz') || val('name')), t);
   });
 })();
