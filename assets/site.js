@@ -12,7 +12,13 @@
   count();
 
   const menu = $('.menu');
-  menu.onclick = () => menu.setAttribute('aria-expanded', $('#nav').classList.toggle('open'));
+  const mega = $('.mega'), openMenu = on => { $('#nav').classList.toggle('open', on); menu.setAttribute('aria-expanded', on); menu.textContent = on ? 'Close' : 'Menu'; };
+  menu.onclick = () => openMenu(menu.getAttribute('aria-expanded') !== 'true');
+  document.addEventListener('click', e => { if (mega.open && !mega.contains(e.target)) mega.open = false; });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (mega.open) { mega.open = false; $('summary', mega).focus(); } else if (menu.getAttribute('aria-expanded') === 'true') { openMenu(false); menu.focus(); }
+  });
   const slides = $$('.slide'), dots = $$('[data-go]'), hold = $('.hold');
   if (slides.length) {
     let at = 0, run = !matchMedia('(prefers-reduced-motion:reduce)').matches;
