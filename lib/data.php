@@ -7,7 +7,7 @@
 if (!defined('JP')) exit;
 
 function data_dir() { return getenv('JP_DATA') ?: dirname(__DIR__, 2) . '/jpautoparts-data'; }
-function dict() { static $d; return $d ??= json_decode(file_get_contents(__DIR__ . '/dict.json'), true); }
+const MAKES = ['Acura','Alfa Romeo','Aston Martin','Audi','Bentley','BMW','Bugatti','Buick','Cadillac','Chevrolet','Chrysler','Daewoo','Dodge','Eagle','Ferrari','Fiat','Ford','Genesis','Geo','GMC','Honda','Hummer','Hyundai','Infiniti','Isuzu','Jaguar','Jeep','Kia','Lamborghini','Land Rover','Lexus','Lincoln','Lotus','Lucid','Maserati','Maybach','Mazda','Mercedes-Benz','Mercury','MINI','Mitsubishi','Nissan','Oldsmobile','Peugeot','Plymouth','Polestar','Pontiac','Porsche','Ram','Renault','Rivian','Rolls-Royce','Saab','Saturn','Scion','smart','Subaru','Suzuki','Tesla','Toyota','VinFast','Volkswagen','Volvo'];
 
 const CATS = [
   'brakes' => ['Brakes', 'BRAKE|BRK|ROTOR|CALIPER|\bPADS?\b|\bDISC|DRUM|\bSHOES?\b|MASTER CYL|MAS CYL|WHEEL CYL|BENDIX|POWER STOP|RIGHT STOP|CERAMIC'],
@@ -35,22 +35,26 @@ function dict_hit($text, $list) {
   foreach ($list as $e) if (preg_match('/(?<![A-Z0-9])' . preg_quote($e[0], '/') . '(?![A-Z0-9])/', $text)) return $e;
   return null;
 }
-function vehicle_of($desc) {
+function vehicle_of($desc, $x) {
   $d = preg_replace('/([A-Z])(\d{2}-\d{2})\b/', '$1 $2', $desc);
-  $p = explode('/', $d); $seg = $p[1] ?? $d; $x = dict();
+  $p = explode('/', $d); $seg = $p[1] ?? $d;
   if ($h = dict_hit($seg, $x['MODEL_DICT']) ?? dict_hit($d, $x['MODEL_DICT'])) return [$h[1], $h[2]];
   if (!isset($p[1])) return ['', ''];
   $h = dict_hit($seg, $x['MAKE_DICT']) ?? dict_hit($seg, $x['MAKE_ABBR']);
   return [$h[1] ?? '', ''];
 }
-/* base64 text blocks inside the store test file */
+/* model lists and base64 text blocks inside the store test file */
 function source_blocks($file) {
   $s = file_get_contents($file); $o = 0; $seen = [];
   $tag = 'data:application/octet-stream';
   while (($a = strpos($s, $tag, $o)) !== false) {
     $b = strpos($s, 'base64,', $a) + 7; $n = strspn($s, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=', $b); $o = $b + $n;
     $t = base64_decode(substr($s, $b, $n));
-    if (substr_count(substr($t, 0, 300), "\t") > 4) $seen['parts'] = $t;
+    if (str_starts_with($t, 'make,model')) $seen['vehicles'] = $t; elseif (substr_count(substr($t, 0, 300), "\t") > 4) $seen['parts'] = $t;
+  }
+  foreach (['MODEL_DICT', 'MAKE_DICT', 'MAKE_ABBR'] as $k) {
+    $a = strpos($s, "var $k = ["); $b = $a === false ? false : strpos($s, '];', $a);
+    $seen[$k] = $b ? (json_decode(substr($s, $a + strlen("var $k = "), $b - $a - strlen("var $k = ") + 1), true) ?: []) : [];
   }
   return $seen;
 }
@@ -60,16 +64,24 @@ function build_db($src, $out) {
   $tmp = $out . '.tmp'; @unlink($tmp);
   $db = new PDO('sqlite:' . $tmp); $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
   $db->exec('PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;
-    CREATE TABLE parts(id INTEGER PRIMARY KEY, brand TEXT, pn TEXT, descr TEXT, price INT, yf INT, yt INT, cat TEXT, mk TEXT, md TEXT, hay TEXT);');
+    CREATE TABLE parts(id INTEGER PRIMARY KEY, brand TEXT, pn TEXT, descr TEXT, price INT, yf INT, yt INT, cat TEXT, mk TEXT, md TEXT, hay TEXT);
+    CREATE TABLE vehicles(year INT, make TEXT, model TEXT);');
   $db->beginTransaction();
   $q = $db->prepare('INSERT INTO parts(brand,pn,descr,price,yf,yt,cat,mk,md,hay) VALUES(?,?,?,?,?,?,?,?,?,?)');
   foreach (explode("\n", $bl['parts']) as $l) {
     $r = explode("\t", rtrim($l, "\r")); if (count($r) < 4) continue;
-    $d = strtoupper(trim($r[2])); [$mk, $md] = vehicle_of($d); $c = category_of($d);
+    $d = strtoupper(trim($r[2])); [$mk, $md] = vehicle_of($d, $bl); $c = category_of($d);
     $q->execute([trim($r[0]), trim($r[1]), $d, (int) round($r[3] * 100), ($r[4] ?? '') ?: null, ($r[5] ?? '') ?: null, $c, $mk, $md,
       strtoupper("$r[0] $r[1] " . preg_replace('/[^A-Za-z0-9]/', '', $r[1]) . " $d $mk $md " . CATS[$c][0])]);
   }
-  $db->exec('CREATE INDEX a ON parts(cat); CREATE INDEX b ON parts(mk,md); CREATE INDEX c ON parts(brand,pn);');
+  $names = array_combine(array_map('strtoupper', MAKES), MAKES); $done = [];
+  $q = $db->prepare('INSERT INTO vehicles VALUES(?,?,?)');
+  foreach (explode("\n", $bl['vehicles'] ?? '') as $l) {
+    $r = str_getcsv($l, ',', '"', ''); $m = $names[strtoupper($r[0] ?? '')] ?? null; $k = strtoupper(($r[2] ?? '') . "|$m|" . ($r[1] ?? ''));
+    if (!$m || count($r) < 3 || isset($done[$k])) continue;
+    $done[$k] = 1; $q->execute([(int) $r[2], $m, $r[1]]);
+  }
+  $db->exec('CREATE INDEX d ON vehicles(year,make); CREATE INDEX a ON parts(cat); CREATE INDEX b ON parts(mk,md); CREATE INDEX c ON parts(brand,pn);');
   $db->commit(); $db = null;
   return rename($tmp, $out);
 }
@@ -93,21 +105,9 @@ function db() {
 function rows($sql, $a = []) { if (!db()) return []; $q = db()->prepare($sql); $q->execute($a); return $q->fetchAll(); }
 function cat_counts() { static $c; return $c ??= array_column(rows('SELECT cat, COUNT(*) n FROM parts GROUP BY cat'), 'n', 'cat'); }
 
-/* vehicle reference: make => model => years ("1984-2005,2007") */
-function vehicles() {
-  static $v; if ($v !== null) return $v; $v = [];
-  foreach (glob(__DIR__ . '/vehicles/*.json') as $f) $v += json_decode(file_get_contents($f), true);
-  uksort($v, 'strcasecmp'); return $v;
-}
-function in_years($list, $y) {
-  foreach (explode(',', $list) as $r) { $p = explode('-', $r); if ($y >= $p[0] && $y <= ($p[1] ?? $p[0])) return true; }
-  return false;
-}
-function makes_for($y) { $o = []; foreach (vehicles() as $m => $x) foreach ($x as $l) if (in_years($l, $y)) { $o[] = $m; break; } return $o; }
-function models_for($y, $make) {
-  foreach (vehicles() as $m => $x) if (strcasecmp($m, $make) === 0) { $o = array_map('strval', array_keys(array_filter($x, fn($l) => in_years($l, $y)))); natcasesort($o); return array_values($o); }
-  return [];
-}
+/* without the price list the browser asks the public NHTSA service for models */
+function makes_for($y) { return array_column(rows('SELECT DISTINCT make v FROM vehicles WHERE year=? ORDER BY make COLLATE NOCASE', [$y]), 'v') ?: MAKES; }
+function models_for($y, $make) { return array_column(rows('SELECT DISTINCT model v FROM vehicles WHERE year=? AND make=? COLLATE NOCASE ORDER BY model COLLATE NOCASE', [$y, $make]), 'v'); }
 
 function norm_model($m, $make) {
   $m = preg_replace('/[^A-Z0-9]/', '', strtoupper($m)); $k = preg_replace('/[^A-Z0-9]/', '', strtoupper($make));
