@@ -97,11 +97,13 @@ function db() {
       flock($lock, LOCK_UN);
     }
   }
-  if (!is_file($out)) return $db = null;
-  try { $db = new PDO('sqlite:' . $out); $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC); }
+  
+  try { $db = is_file($out) ? new PDO('sqlite:' . $out) : (demo() ? sample_db() : null); if (!$db) return null; $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC); }
   catch (Throwable $e) { error_log('JP db: ' . $e->getMessage()); $db = null; }
   return $db;
 }
+function demo() { return (bool) preg_match('/(^|\.)necmardemo\.nl$|^localhost$/', strtok(host(), ':')); }
+function sample() { return demo() && !is_file(data_dir() . '/parts.sqlite'); }
 function rows($sql, $a = []) { if (!db()) return []; $q = db()->prepare($sql); $q->execute($a); return $q->fetchAll(); }
 function cat_counts() { static $c; return $c ??= array_column(rows('SELECT cat, COUNT(*) n FROM parts GROUP BY cat'), 'n', 'cat'); }
 
