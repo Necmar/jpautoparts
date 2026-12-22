@@ -8,7 +8,7 @@ head("$r[descr], $no | JP Auto Parts", "$r[descr], part number $no. " . money($r
 <div class="wrap shop">
 <p class="crumb"><a href="/parts">Parts</a> / <a href="/parts/<?= $r['cat'] ?>"><?= e($cn) ?></a></p>
 <div class="part">
-<div><figure><img src="<?= img($r['cat'] === 'other' ? 'fuel-system' : $r['cat']) ?>" width="1000" height="560" alt=""><figcaption>Photo shows the product group, not this exact part.</figcaption></figure><h1><?= e($r['descr']) ?></h1>
+<div><h1><?= e($r['descr']) ?></h1>
 <table><tr><th>Part number</th><td><?= e($r['pn']) ?></td></tr><tr><th>Brand code</th><td><?= e($r['brand']) ?></td></tr><tr><th>Category</th><td><?= e($cn) ?></td></tr>
 <?php if ($r['mk']) echo '<tr><th>Listed for</th><td>' . e(trim($r['mk'] . ' ' . ucwords(strtolower($r['md']), ' -')) . ($r['yf'] ? ", $r[yf] to $r[yt]" : '')) . '</td></tr>'; ?></table></div>
 <div class="buy"><p class="price"><?= money($r['price']) ?></p><p>Canadian dollars, plus tax</p><p class="tp">Buying for a business? <a href="/trade">Ask for trade pricing</a></p><button class="btn" data-add="<?= e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])) ?>">Add to my list</button><p>We check fit and availability before you order. Questions? Call <a href="tel:+14163985555"><?= PHONE ?></a>.</p></div>
