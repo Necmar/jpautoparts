@@ -30,6 +30,10 @@
     const load = async (sel, url, label) => {
       const n = ++job; sel.length = 1; sel.disabled = true; sel.options[0].text = 'Loading';
       let v = []; try { v = await (await fetch(url)).json(); } catch {}
+      if (!v.length && sel === model) try {
+        const r = await (await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeYear/make/${encodeURIComponent(make.value)}/modelyear/${year.value}?format=json`)).json();
+        v = [...new Set(r.Results.filter(x => x.Make_Name.toLowerCase() === make.value.toLowerCase()).map(x => x.Model_Name))].sort();
+      } catch {}
       if (n !== job) return;
       v.forEach(x => sel.add(new Option(x, x))); sel.options[0].text = v.length ? label : 'Not available, please call'; sel.disabled = !v.length;
     };
