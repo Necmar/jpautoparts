@@ -13,13 +13,6 @@
 
   const menu = $('.menu');
   menu.onclick = () => menu.setAttribute('aria-expanded', $('#nav').classList.toggle('open'));
-  const mega = $('.mega'), mb = $('.mega>button');
-  const setMega = v => { mega.classList.toggle('open', v); mb.setAttribute('aria-expanded', v); };
-  mb.onclick = () => setMega(!mega.classList.contains('open'));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && mega.classList.contains('open')) { setMega(false); mb.focus(); } });
-  document.addEventListener('click', e => { if (!e.target.closest('.mega')) setMega(false); });
-  $$('#nav>a').forEach(a => a.addEventListener('click', () => { $('#nav').classList.remove('open'); menu.setAttribute('aria-expanded', false); }));
-
   const tabs = $$('[role=tab]');
   const pick = t => tabs.forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')).hidden = !on; });
   tabs.forEach((t, i) => {
