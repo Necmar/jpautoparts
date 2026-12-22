@@ -1,5 +1,5 @@
 <?php if (!defined('JP')) exit;
-$q = str('q'); $year = (int) str('year'); $make = str('make'); $model = str('model'); $any = str('any') === '1'; $sort = str('sort'); $pg = max(1, min(500, (int) str('page'))); $per = 40;
+$q = str('q'); $year = (int) str('year'); $make = str('make'); $model = str('model'); $engine = $model ? str('engine') : ''; $any = str('any') === '1'; $sort = str('sort'); $pg = max(1, min(500, (int) str('page'))); $per = 40;
 $start = !$cat && !$q && !$make && !$model && $pg === 1 && !$sort;
 $w = []; $a = []; $car = trim(($year ?: '') . " $make $model"); $undated = 0;
 foreach (array_slice(preg_split('/\s+/', strtoupper($q), -1, PREG_SPLIT_NO_EMPTY), 0, 6) as $x) { $w[] = "hay LIKE ? ESCAPE '\\'"; $a[] = '%' . addcslashes($x, '%_\\') . '%'; }
@@ -17,7 +17,7 @@ if ($year && $model && !sample()) {
 $total = $count($w, $a); $last = max(1, (int) ceil($total / $per)); $pg = min($pg, $last);
 $order = ['price' => 'price', 'price-high' => 'price DESC'][$sort] ?? ($q || $model ? 'yf IS NULL, cat, descr' : 'descr');
 $list = rows('SELECT * FROM parts' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . " ORDER BY $order, id LIMIT $per OFFSET " . ($pg - 1) * $per, $a);
-$keep = ['q' => $q, 'year' => $year, 'make' => $make, 'model' => $model, 'any' => $any ? '1' : '', 'sort' => $sort];
+$keep = ['q' => $q, 'year' => $year, 'make' => $make, 'model' => $model, 'engine' => $engine, 'any' => $any ? '1' : '', 'sort' => $sort];
 $self = $cat ? "/parts/$cat" : '/parts'; $name = $cat ? CATS[$cat][0] : 'Parts';
 $title = $car ? "$name for $car" : ($q ? "Results for “{$q}”" : ($cat ? $name : 'All parts'));
 head("$title | JP Auto Parts Toronto", ($cat || $car ? "$title" : 'Auto parts') . ', wholesale from JP Auto Parts in Toronto. Build a list, send it to the sales desk and we confirm price and fit.', url($self, ['make' => $model || $q ? '' : $make, 'page' => $pg > 1 ? $pg : '']),
@@ -30,13 +30,14 @@ if ($start) {
 <?php groups(array_values(array_diff(array_keys(CATS), ['other'])), cat_counts()); ?>
 <h2 class="sub">Makes</h2>
 <ul class="makes">
-<?php foreach (['Acura','Audi','BMW','Buick','Cadillac','Chevrolet','Chrysler','Dodge','Ford','GMC','Honda','Hyundai','Infiniti','Jeep','Kia','Lexus','Lincoln','Mazda','Mercedes-Benz','MINI','Mitsubishi','Nissan','Porsche','Ram','Subaru','Suzuki','Tesla','Toyota','Volkswagen','Volvo'] as $m) echo '<li><a href="' . e(url('/parts', ['make' => $m])) . '">' . e($m) . '</a></li>'; ?>
+<?php $main = ['Acura','Audi','BMW','Buick','Cadillac','Chevrolet','Chrysler','Dodge','Ford','GMC','Honda','Hyundai','Infiniti','Jeep','Kia','Lexus','Lincoln','Mazda','Mercedes-Benz','MINI','Mitsubishi','Nissan','Porsche','Ram','Subaru','Suzuki','Tesla','Toyota','Volkswagen','Volvo']; $li = fn($m) => '<li><a href="' . e(url('/parts', ['make' => $m])) . '">' . e($m) . '</a></li>'; echo implode('', array_map($li, $main)); ?>
 </ul>
+<details class="more"><summary>All other makes</summary><ul class="makes"><?= implode('', array_map($li, array_diff(array_keys(vehicles()), $main))) ?></ul></details>
 </div>
 <?php foot(); return; }
-band($title, '', '<p class="crumb"><a href="/parts">Parts</a></p>'); ?>
+band($title, $engine ? "Engine: $engine" : '', '<p class="crumb"><a href="/parts">Parts</a></p>'); ?>
 <div class="wrap shop">
-<div class="strip"><?php finder($year, $make, $model, $cat); ?></div>
+<div class="strip"><?php finder($year, $make, $model, $cat, $engine); ?></div>
 <div class="cols">
 <aside><details open><summary>Product groups</summary><ul>
 <li><a href="<?= e(url('/parts', ['page' => ''] + $keep)) ?>"<?= $cat ? '' : ' aria-current="page"' ?>>All product groups</a></li>
@@ -52,7 +53,7 @@ band($title, '', '<p class="crumb"><a href="/parts">Parts</a></p>'); ?>
 <?php part_rows($list); ?>
 <?php if ($last > 1) { ?><nav class="pages" aria-label="Pages"><?php if ($pg > 1) echo '<a class="btn plain" rel="prev" href="' . e(url($self, ['page' => $pg - 1] + $keep)) . '">Previous</a>'; ?><span>Page <?= $pg ?> of <?= number_format($last) ?></span><?php if ($pg < $last) echo '<a class="btn plain" rel="next" href="' . e(url($self, ['page' => $pg + 1] + $keep)) . '">Next</a>'; ?></nav><?php } } ?>
 <?php if ($undated && !$any) echo '<p class="note">' . number_format($undated) . ' more ' . ($undated === 1 ? 'part names' : 'parts name') . ' this model without a year. <a href="' . e(url($self, ['any' => '1'] + $keep)) . '">Show those too</a></p>'; ?>
-<?php if ($car && $list && !sample()) echo '<p class="note">Matches come from the vehicle and years in our price list. Engine, trim and side can still differ, so we confirm the fit before you order.</p>'; ?>
+<?php if ($car && $list && !sample()) echo '<p class="note">Matches come from the vehicle and years in our price list. ' . ($engine ? 'The list is not split by engine. We check the parts against your ' . e($engine) . ' before you order.' : 'Engine, trim and side can still differ, so we confirm the fit before you order.') . '</p>'; ?>
 </div>
 </div>
 </div>
