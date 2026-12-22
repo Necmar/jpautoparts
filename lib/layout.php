@@ -15,9 +15,13 @@ function asset($f) { return "/assets/$f?v=" . substr(md5_file(dirname(__DIR__) .
 function part_url($r) { return url('/part', ['brand' => $r['brand'], 'number' => $r['pn']]); }
 
 function img($n) { static $u = []; return $u[$n] ??= asset("img/$n.webp"); }
+/* example hours: only shown on the demo site. Fill in the real ones and drop the demo() check. */
+function hours() { return demo() ? ['Mon to Fri' => '8:00 to 18:00', 'Saturday' => '9:00 to 14:00', 'Sunday' => 'closed'] : []; }
+function pic($r) { return img($r['img'] ?? ($r['cat'] === 'other' ? 'engine-cooling' : $r['cat'])); }
+function add_data($r) { return e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])); }
 function wa($t = '') { return 'https://wa.me/' . WHATSAPP . ($t ? '?text=' . rawurlencode($t) : ''); }
 
-function head($title, $desc, $canonical, $schema = null, $image = 'suspension') { ?>
+function head($title, $desc, $canonical, $schema = null, $image = 'hero-parts') { ?>
 <!DOCTYPE html>
 <html lang="en-CA">
 <head>
@@ -40,6 +44,7 @@ function head($title, $desc, $canonical, $schema = null, $image = 'suspension') 
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<?php if (demo()) echo '<p class="demo">Preview. ' . (sample() ? 'Products, prices and opening hours' : 'Opening hours') . ' are examples.</p>'; ?>
 <header class="top"><div class="wrap">
 <a class="logo" href="/"><img src="/assets/logo.svg" width="219" height="62" alt="JP Auto Parts, home"></a>
 <button class="menu" aria-expanded="false" aria-controls="nav">Menu</button>
@@ -54,6 +59,7 @@ function foot() { ?>
 <footer><div class="wrap">
 <img src="/assets/emblem.svg" width="110" height="130" alt="JP Auto Parts emblem" loading="lazy">
 <p>4471 Chesswood Drive<br>Toronto, ON M3J 2C3<br>Canada</p>
+<?php if (hours()) { echo '<p>'; foreach (hours() as $d => $t) echo "$d $t<br>"; echo '</p>'; } ?>
 <p>Phone <a href="tel:+14163985555"><?= PHONE ?></a><br>Fax 416-398-5556<br><a href="mailto:<?= EMAIL ?>"><?= EMAIL ?></a></p>
 <p><a href="/parts">Parts</a><br><a href="/trade">Trade pricing</a><br><a href="/privacy">Privacy</a></p>
 <p class="fine">&copy; <?= date('Y') ?> JP Auto Parts. Prices are in Canadian dollars, plus tax. Vehicle brand names and logos belong to their owners.</p>
@@ -86,7 +92,7 @@ function vin_form() { ?>
 function part_rows($list) { ?>
 <ul class="rows">
 <?php foreach ($list as $r) { ?>
-<li><a href="<?= e(part_url($r)) ?>"><strong><?= e($r['descr']) ?></strong><span><?= e($r['brand'] . ' ' . $r['pn']) ?></span></a><span class="price"><?= money($r['price']) ?></span><button class="btn small" data-add="<?= e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])) ?>" aria-label="Add <?= e($r['brand'] . ' ' . $r['pn']) ?> to my list">Add</button></li>
+<li><img src="<?= pic($r) ?>" width="88" height="66" alt="" loading="lazy"><a href="<?= e(part_url($r)) ?>"><strong><?= e($r['descr']) ?></strong><span><?= e($r['brand'] . ' ' . $r['pn']) ?></span></a><span class="price"><?= money($r['price']) ?></span><button class="btn small" data-add="<?= e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])) ?>" aria-label="Add <?= e($r['brand'] . ' ' . $r['pn']) ?> to my list">Add</button></li>
 <?php } ?>
 </ul>
 <?php }
@@ -97,7 +103,7 @@ function band($title, $text = '', $crumb = '') { ?>
 
 function groups($keys, $n) { ?>
 <ul class="groups">
-<?php foreach ($keys as $k) echo '<li><a href="/parts/' . $k . '"><img src="' . img($k) . '" width="900" height="800" alt="" loading="lazy"><b>' . e(CATS[$k][0]) . '</b>' . (isset($n[$k]) ? '<span>' . number_format($n[$k]) . ' parts</span>' : '') . '</a></li>'; ?>
+<?php foreach ($keys as $k) echo '<li><a href="/parts/' . $k . '"><img src="' . img($k) . '" width="900" height="800" alt="" loading="lazy"><b>' . e(CATS[$k][0]) . '</b>' . (isset($n[$k]) && !sample() ? '<span>' . number_format($n[$k]) . ' parts</span>' : '') . '</a></li>'; ?>
 </ul>
 <?php }
 
@@ -110,4 +116,12 @@ function lookup() { ?>
 <div role="tabpanel" id="p-vin" aria-labelledby="tab-vin" hidden><?php vin_form(); ?></div>
 <div role="tabpanel" id="p-num" aria-labelledby="tab-num" hidden><form class="num" action="/parts" role="search"><label for="hq">Part number or name</label><div><input id="hq" name="q" type="search" placeholder="1355076R or alternator" required><button class="btn">Show parts</button></div></form></div>
 </div>
+<?php }
+
+function cards($list) { ?>
+<ul class="cards">
+<?php foreach ($list as $r) { ?>
+<li><a href="<?= e(part_url($r)) ?>"><img src="<?= pic($r) ?>" width="800" height="600" alt="" loading="lazy"><b><?= e($r['descr']) ?></b><span><?= e($r['pn']) ?></span></a><div><span class="price"><?= money($r['price']) ?></span><button class="btn plain small" data-add="<?= add_data($r) ?>" aria-label="Add <?= e($r['descr']) ?> to my list">Add</button></div></li>
+<?php } ?>
+</ul>
 <?php }
