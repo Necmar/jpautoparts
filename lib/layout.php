@@ -14,8 +14,10 @@ function url($p, $q = []) { $q = array_filter($q, fn($v) => $v !== '' && $v !== 
 function asset($f) { return "/assets/$f?v=" . substr(md5_file(dirname(__DIR__) . "/assets/$f"), 0, 8); }
 function part_url($r) { return url('/part', ['brand' => $r['brand'], 'number' => $r['pn']]); }
 
-function head($title, $desc, $canonical, $schema = null) {
-  $nav = ['/parts' => 'Parts', '/#makes' => 'Makes', '/#ordering' => 'How to order', '/contact' => 'Contact']; ?>
+function img($n) { return "/assets/img/$n.webp"; }
+function wa($t = '') { return 'https://wa.me/' . WHATSAPP . ($t ? '?text=' . rawurlencode($t) : ''); }
+
+function head($title, $desc, $canonical, $schema = null, $image = 'suspension') { ?>
 <!DOCTYPE html>
 <html lang="en-CA">
 <head>
@@ -28,23 +30,27 @@ function head($title, $desc, $canonical, $schema = null) {
 <meta property="og:description" content="<?= e($desc) ?>">
 <meta property="og:type" content="website">
 <meta property="og:url" content="<?= e(base() . $canonical) ?>">
-<meta property="og:image" content="<?= e(base()) ?>/assets/img/hero.webp">
-<meta name="theme-color" content="#ffffff">
+<meta property="og:image" content="<?= e(base() . img($image)) ?>">
+<meta name="theme-color" content="#141212">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/assets/fonts/barlow-condensed-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/barlow-condensed-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= asset('site.css') ?>">
 <script src="<?= asset('site.js') ?>" defer></script>
 <?php if ($schema) echo '<script type="application/ld+json">' . json_encode(['@context' => 'https://schema.org'] + $schema, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . "</script>\n"; ?>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="bar"><div class="wrap"><span>4471 Chesswood Drive, Toronto</span><a href="tel:+14163985555">Call <?= PHONE ?></a></div></div>
 <header class="top"><div class="wrap">
-<a class="logo" href="/"><img src="/assets/logo.svg" width="212" height="60" alt="JP Auto Parts, home"></a>
+<a class="logo" href="/"><img src="/assets/logo-gold.svg" width="219" height="62" alt="JP Auto Parts, home"></a>
 <button class="menu" aria-expanded="false" aria-controls="nav">Menu</button>
-<nav id="nav" aria-label="Main"><?php foreach ($nav as $h => $t) echo '<a href="' . $h . '">' . $t . '</a>'; ?></nav>
-<form class="quick" action="/parts" role="search"><label class="sr" for="q">Search by part number or name</label><input id="q" name="q" type="search" value="<?= e(str('q')) ?>" placeholder="Part number or name"><button>Search</button></form>
+<nav id="nav" aria-label="Main">
+<div class="mega"><button aria-expanded="false" aria-controls="mega">Parts</button><div id="mega"><div class="wrap">
+<?php foreach (CATS as $k => [$t]) if ($k !== 'other') echo '<a href="/parts/' . $k . '"><img src="' . img($k) . '" width="64" height="48" alt="" loading="lazy">' . e($t) . '</a>'; ?>
+<a class="allparts" href="/parts">See all parts</a></div></div></div>
+<a href="/#makes">Makes</a><a href="/#supply">Who we supply</a><a href="/#ordering">How it works</a><a href="/contact">Contact</a>
+</nav>
 <a class="list" href="/request">My list <b data-count>0</b></a>
+<a class="btn" href="/trade">Get trade pricing</a>
 </div></header>
 <main id="main">
 <?php }
@@ -52,12 +58,13 @@ function head($title, $desc, $canonical, $schema = null) {
 function foot() { ?>
 </main>
 <footer><div class="wrap">
-<img src="/assets/emblem.svg" width="150" height="178" alt="JP Auto Parts: performance, parts, accessories" loading="lazy">
-<div><h2>JP Auto Parts</h2><p>4471 Chesswood Drive<br>Toronto, ON M3J 2C3<br>Canada</p></div>
-<div><h2>Reach us</h2><p>Phone <a href="tel:+14163985555"><?= PHONE ?></a><br>WhatsApp <a href="https://wa.me/<?= WHATSAPP ?>">289-637-4422</a><br>Fax 416-398-5556<br><a href="mailto:<?= EMAIL ?>"><?= EMAIL ?></a></p></div>
-<div><h2>Find parts</h2><p><a href="/parts">All parts</a><br><a href="/parts/brakes">Brakes</a><br><a href="/parts/suspension">Suspension</a><br><a href="/parts/engine-cooling">Engine &amp; cooling</a></p></div>
-<p class="fine">&copy; <?= date('Y') ?> JP Auto Parts. Prices are in Canadian dollars, plus tax. Vehicle brand names belong to their owners. <a href="/privacy">Privacy</a></p>
+<img src="/assets/emblem.svg" width="170" height="201" alt="JP Auto Parts: performance, parts, accessories" loading="lazy">
+<div><h2>JP Auto Parts</h2><p>Wholesale auto parts<br>4471 Chesswood Drive<br>Toronto, ON M3J 2C3, Canada</p></div>
+<div><h2>Sales desk</h2><p>Phone <a href="tel:+14163985555"><?= PHONE ?></a><br>WhatsApp <a href="<?= wa() ?>">289-637-4422</a><br>Fax 416-398-5556<br><a href="mailto:<?= EMAIL ?>"><?= EMAIL ?></a></p></div>
+<div><h2>Go to</h2><p><a href="/parts">All parts</a><br><a href="/trade">Trade pricing</a><br><a href="/request">My list</a><br><a href="/contact">Directions</a></p></div>
+<p class="fine">&copy; <?= date('Y') ?> JP Auto Parts. Prices are in Canadian dollars, plus tax. Vehicle brand names and logos belong to their owners and show which cars our parts fit. <a href="/privacy">Privacy</a></p>
 </div></footer>
+<div class="dock"><a href="tel:+14163985555">Call</a><a href="<?= wa('Hi JP Auto Parts, I need a price on: ') ?>">WhatsApp</a><a href="/request">My list <b data-count>0</b></a></div>
 <div class="toast" role="status"></div>
 </body>
 </html>
@@ -79,13 +86,17 @@ function finder($year = 0, $make = '', $model = '', $cat = '') {
 <?php }
 
 function vin_form() { ?>
-<form class="vin"><label for="vin">Or enter your VIN</label><div><input id="vin" maxlength="17" placeholder="17 characters" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn plain">Look up</button></div><p class="hint" role="status">It is on your ownership and on the driver’s door jamb.</p></form>
+<form class="vin"><label for="vin">Vehicle identification number</label><div><input id="vin" maxlength="17" placeholder="17 characters" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn plain">Look up</button></div><p class="hint" role="status">It is on your ownership and on the driver’s door jamb.</p></form>
 <?php }
 
 function part_rows($list) { ?>
 <ul class="rows">
 <?php foreach ($list as $r) { ?>
-<li><a href="<?= e(part_url($r)) ?>"><strong><?= e($r['descr']) ?></strong><span><?= e($r['brand'] . ' ' . $r['pn']) ?></span></a><span class="price"><?= money($r['price']) ?></span><button class="btn small" data-add="<?= e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])) ?>" aria-label="Add <?= e($r['brand'] . ' ' . $r['pn']) ?> to my list">Add</button></li>
+<li><img src="<?= img($r['cat'] === 'other' ? 'fuel-system' : $r['cat']) ?>" width="76" height="60" alt="" loading="lazy"><a href="<?= e(part_url($r)) ?>"><strong><?= e($r['descr']) ?></strong><span><?= e($r['brand'] . ' ' . $r['pn']) ?></span></a><span class="price"><?= money($r['price']) ?></span><button class="btn small" data-add="<?= e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])) ?>" aria-label="Add <?= e($r['brand'] . ' ' . $r['pn']) ?> to my list">Add</button></li>
 <?php } ?>
 </ul>
+<?php }
+
+function band($title, $text, $image, $crumb = '') { ?>
+<div class="band"><img src="<?= img($image) ?>" width="1100" height="700" alt="" fetchpriority="high"><div class="wrap"><?= $crumb ?><h1><?= e($title) ?></h1><?php if ($text) echo '<p>' . e($text) . '</p>'; ?></div></div>
 <?php }
