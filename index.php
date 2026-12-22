@@ -10,10 +10,11 @@ header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-Frame-Options: SAMEORIGIN');
 
-if ($path === 'api/makes' || $path === 'api/models') {
+if (in_array($path, ['api/makes', 'api/models', 'api/engines'], true)) {
   header('Content-Type: application/json');
   $y = (int) ($_GET['year'] ?? 0);
-  echo json_encode($path === 'api/makes' ? makes_for($y) : models_for($y, str('make')));
+  header('Cache-Control: public, max-age=86400');
+  echo json_encode(match ($path) { 'api/makes' => makes_for($y), 'api/models' => models_for($y, str('make')), default => (object) engines_for($y, str('make'), str('model')) });
   exit;
 }
 if ($path === 'sitemap.xml') {
