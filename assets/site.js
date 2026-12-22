@@ -44,25 +44,28 @@
   });
 
   $$('.finder').forEach(f => {
-    const { year, make, model } = f.elements; let job = 0;
-    const load = async (sel, url, label) => {
-      const n = ++job; sel.length = 1; sel.disabled = true; sel.options[0].text = 'Loading';
-      let v = []; try { v = await (await fetch(url)).json(); } catch {}
-      if (!v.length && sel === model) try {
-        const r = await (await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/GetModelsForMakeYear/make/${encodeURIComponent(make.value)}/modelyear/${year.value}?format=json`)).json();
-        v = [...new Set(r.Results.filter(x => x.Make_Name.toLowerCase() === make.value.toLowerCase()).map(x => x.Model_Name))].sort();
-      } catch {}
-      if (n !== job) return;
+    const { year, make, model, engine } = f.elements; let job = 0;
+    const ask = async (what, q) => { try { return await (await fetch(`/api/${what}?` + new URLSearchParams(q))).json(); } catch { return []; } };
+    const clear = (sel, text) => { sel.replaceChildren(new Option(text, '')); sel.disabled = true; };
+    const load = async (sel, what, q, label) => {
+      const n = ++job; clear(sel, 'Loading');
+      const v = await ask(what, q); if (n !== job) return false;
       v.forEach(x => sel.add(new Option(x, x))); sel.options[0].text = v.length ? label : 'Not available, please call'; sel.disabled = !v.length;
+      return true;
     };
     year.onchange = async () => {
-      const was = make.value; model.length = 1; model.disabled = true;
-      if (!year.value) { make.length = 1; make.disabled = true; return; }
-      await load(make, '/api/makes?year=' + year.value, 'Make');
-      if (was && [...make.options].some(o => o.value === was)) { make.value = was; make.onchange(); }
+      const was = make.value; clear(model, 'Model'); clear(engine, 'Engine');
+      if (!year.value) { job++; return clear(make, 'Make'); }
+      if (await load(make, 'makes', { year: year.value }, 'Make') && was && [...make.options].some(o => o.value === was)) { make.value = was; make.onchange(); }
     };
-    make.onchange = () => { if (make.value) load(model, `/api/models?year=${year.value}&make=${encodeURIComponent(make.value)}`, 'Model'); else { model.length = 1; model.disabled = true; } };
-    f.addEventListener('submit', () => store.set('jp-car', `${year.value} ${make.value} ${model.value}`));
+    make.onchange = () => { clear(engine, 'Engine'); if (make.value) load(model, 'models', { year: year.value, make: make.value }, 'Model'); else { job++; clear(model, 'Model'); } };
+    model.onchange = async () => {
+      const n = ++job; clear(engine, 'Engine'); if (!model.value) return;
+      const v = await ask('engines', { year: year.value, make: make.value, model: model.value }); if (n !== job) return;
+      const g = Object.entries(v); engine.options[0].text = g.length ? 'Any engine' : 'Tell us when you order'; engine.disabled = !g.length;
+      g.forEach(([fuel, l]) => { const o = document.createElement('optgroup'); o.label = fuel; l.forEach(([t, r]) => o.append(new Option(`${t}, ${r}`, t))); engine.append(o); });
+    };
+    f.addEventListener('submit', () => store.set('jp-car', `${year.value} ${make.value} ${model.value}` + (engine.value ? `, ${engine.value}` : '')));
     if (year.value && !make.value) year.onchange();
   });
 
@@ -77,7 +80,8 @@
       if (!d.Make || !d.ModelYear || !d.Model) return say('We could not read this VIN. Check it, or choose your vehicle above.', true);
       const mk = { BMW: 'BMW', GMC: 'GMC', MINI: 'MINI' }[d.Make] || d.Make.toLowerCase().replace(/(^|[ -])\w/g, c => c.toUpperCase());
       store.set('jp-car', `${d.ModelYear} ${mk} ${d.Model}, VIN ${v}`);
-      location.href = '/parts?' + new URLSearchParams({ year: d.ModelYear, make: mk, model: d.Model });
+      const l = parseFloat(d.DisplacementL), eng = l ? `${l.toFixed(1)}L${d.EngineCylinders ? ` ${d.EngineCylinders}-cyl` : ''}` : '';
+      location.href = '/parts?' + new URLSearchParams({ year: d.ModelYear, make: mk, model: d.Model, ...(eng && { engine: eng }) });
     } catch { say('The VIN service does not answer. Choose your vehicle above, or call us.', true); }
   });
 

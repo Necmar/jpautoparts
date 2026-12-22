@@ -70,17 +70,19 @@ function foot() { ?>
 </html>
 <?php }
 
-function finder($year = 0, $make = '', $model = '', $cat = '') {
+function finder($year = 0, $make = '', $model = '', $cat = '', $engine = '') {
   $years = range(2027, 1984);
   $makes = $year ? makes_for($year) : [];
   $models = $year && $make ? models_for($year, $make) : [];
   if ($model && !in_array($model, $models, true)) array_unshift($models, $model);
   if ($make && !in_array($make, $makes, true)) array_unshift($makes, $make);
+  $engines = $year && $model ? engines_for($year, $make, $model) : [];
   $sel = function ($n, $label, $list, $cur, $ph) { ?>
 <div><label for="f-<?= $n ?>"><?= $label ?></label><select id="f-<?= $n ?>" name="<?= $n ?>" required<?= $list ? '' : ' disabled' ?>><option value=""><?= $ph ?></option><?php foreach ($list as $v) echo '<option' . ((string) $v === (string) $cur ? ' selected' : '') . '>' . e($v) . '</option>'; ?></select></div>
 <?php }; ?>
 <form class="finder" action="<?= $cat ? "/parts/$cat" : '/parts' ?>">
 <?php $sel('year', 'Year', $years, $year, 'Year'); $sel('make', 'Make', $makes, $make, 'Make'); $sel('model', 'Model', $models, $model, 'Model'); ?>
+<div><label for="f-engine">Engine <small>optional</small></label><select id="f-engine" name="engine"<?= $engines ? '' : ' disabled' ?>><option value=""><?= $engines ? 'Any engine' : 'Engine' ?></option><?php foreach ($engines as $g => $l) { echo '<optgroup label="' . $g . '">'; foreach ($l as [$t, $r]) echo '<option value="' . e($t) . '"' . ($t === $engine ? ' selected' : '') . '>' . e("$t, $r") . '</option>'; echo '</optgroup>'; } ?></select></div>
 <button class="btn">Show parts</button>
 </form>
 <?php }
