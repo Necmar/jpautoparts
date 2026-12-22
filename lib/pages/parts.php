@@ -18,10 +18,10 @@ $list = rows('SELECT * FROM parts' . ($w ? ' WHERE ' . implode(' AND ', $w) : ''
 $keep = ['q' => $q, 'year' => $year, 'make' => $make, 'model' => $model, 'any' => $any ? '1' : '', 'sort' => $sort];
 $self = $cat ? "/parts/$cat" : '/parts'; $name = $cat ? CATS[$cat][0] : 'Parts';
 $title = $car ? "$name for $car" : ($q ? "Results for “{$q}”" : ($cat ? $name : 'All parts'));
-head("$title | JP Auto Parts Toronto", ($cat || $car ? "$title" : 'Auto parts') . ' at JP Auto Parts in Toronto, with prices in Canadian dollars. Send your list and we confirm the fit before you order.', url($self, ['make' => $model || $q ? '' : $make, 'page' => $pg > 1 ? $pg : '']),
-  $cat ? ['@type' => 'BreadcrumbList', 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'name' => 'Parts', 'item' => base() . '/parts'], ['@type' => 'ListItem', 'position' => 2, 'name' => $name, 'item' => base() . $self]]] : null); ?>
+head("$title | JP Auto Parts Toronto", ($cat || $car ? "$title" : 'Auto parts') . ', wholesale from JP Auto Parts in Toronto. Build a list, send it to the sales desk and we confirm price and fit.', url($self, ['make' => $model || $q ? '' : $make, 'page' => $pg > 1 ? $pg : '']),
+  $cat ? ['@type' => 'BreadcrumbList', 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'name' => 'Parts', 'item' => base() . '/parts'], ['@type' => 'ListItem', 'position' => 2, 'name' => $name, 'item' => base() . $self]]] : null, $cat && $cat !== 'other' ? $cat : 'engine-cooling');
+band($title, $cat && !$car ? 'Wholesale supply for garages, body shops, dealers and fleets.' : '', $cat && $cat !== 'other' ? $cat : 'engine-cooling', $cat ? '<p class="crumb"><a href="/parts">All parts</a></p>' : ''); ?>
 <div class="wrap shop">
-<h1><?= e($title) ?></h1>
 <div class="strip"><?php finder($year, $make, $model, $cat); ?></div>
 <div class="cols">
 <aside><details open><summary>Categories</summary><ul>
@@ -30,7 +30,7 @@ head("$title | JP Auto Parts Toronto", ($cat || $car ? "$title" : 'Auto parts') 
 </ul></details></aside>
 <div>
 <?php if (!db()) { ?>
-<div class="empty"><h2>Prices are not online yet</h2><p><?= $car ? 'Tell us what you need for your ' . e($car) . ' and we look it up for you.' : 'Tell us what you need and we look it up for you.' ?></p><p><a class="btn" href="/request">Send a request</a> <a class="btn plain" href="tel:+14163985555">Call <?= PHONE ?></a></p></div>
+<div class="empty"><h2>Ask the sales desk</h2><p><?= $car ? 'Send us the parts you need for the ' . e($car) . '. We answer with price and availability.' : 'Send us part numbers or a description. We answer with price and availability.' ?></p><p><a class="btn" href="/request">Request a price</a> <a class="btn plain" href="tel:+14163985555">Call <?= PHONE ?></a></p></div>
 <?php } elseif (!$list) { ?>
 <div class="empty"><h2>Nothing listed for this search</h2><p><?= $car ? 'That does not mean we can’t get it. Many parts in our list have no vehicle printed with them.' : 'Check the part number, or try one word such as “alternator”.' ?> Call <a href="tel:+14163985555"><?= PHONE ?></a> or <a href="/request">send us a request</a>.</p></div>
 <?php } else { ?>
