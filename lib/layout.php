@@ -14,7 +14,7 @@ function url($p, $q = []) { $q = array_filter($q, fn($v) => $v !== '' && $v !== 
 function asset($f) { return "/assets/$f?v=" . substr(md5_file(dirname(__DIR__) . "/assets/$f"), 0, 8); }
 function part_url($r) { return url('/part', ['brand' => $r['brand'], 'number' => $r['pn']]); }
 
-function img($n) { return "/assets/img/$n.webp"; }
+function img($n) { static $u = []; return $u[$n] ??= asset("img/$n.webp"); }
 function wa($t = '') { return 'https://wa.me/' . WHATSAPP . ($t ? '?text=' . rawurlencode($t) : ''); }
 
 function head($title, $desc, $canonical, $schema = null, $image = 'suspension') { ?>
