@@ -1,0 +1,91 @@
+(() => {
+  const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+  const list = () => store.get('jp-list', []);
+  const money = c => '$' + (c / 100).toLocaleString('en-CA', { minimumFractionDigits: 2 });
+  const el = (tag, text, cls) => { const n = document.createElement(tag); if (text != null) n.textContent = text; if (cls) n.className = cls; return n; };
+  const count = () => $$('[data-count]').forEach(n => n.textContent = list().reduce((t, x) => t + x.q, 0));
+  const save = l => { store.set('jp-list', l); count(); };
+  count();
+
+  const menu = $('.menu');
+  menu.onclick = () => menu.setAttribute('aria-expanded', $('#nav').classList.toggle('open'));
+  if (matchMedia('(max-width:820px)').matches) $('aside details')?.removeAttribute('open');
+  $('#sort')?.addEventListener('change', e => e.target.form.submit());
+
+  let timer;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-add]'); if (!b) return;
+    const p = JSON.parse(b.dataset.add), l = list(), hit = l.find(x => x.b === p.b && x.n === p.n);
+    hit ? hit.q++ : l.push({ ...p, q: 1 }); save(l);
+    const t = $('.toast'); t.textContent = `${p.b} ${p.n} added to your list`; t.classList.add('on');
+    clearTimeout(timer); timer = setTimeout(() => t.classList.remove('on'), 2500);
+  });
+
+  $$('.finder').forEach(f => {
+    const { year, make, model } = f.elements; let job = 0;
+    const load = async (sel, url, label) => {
+      const n = ++job; sel.length = 1; sel.disabled = true; sel.options[0].text = 'Loading';
+      let v = []; try { v = await (await fetch(url)).json(); } catch {}
+      if (n !== job) return;
+      v.forEach(x => sel.add(new Option(x, x))); sel.options[0].text = v.length ? label : 'Not available, please call'; sel.disabled = !v.length;
+    };
+    year.onchange = async () => {
+      const was = make.value; model.length = 1; model.disabled = true;
+      if (!year.value) { make.length = 1; make.disabled = true; return; }
+      await load(make, '/api/makes?year=' + year.value, 'Make');
+      if (was && [...make.options].some(o => o.value === was)) { make.value = was; make.onchange(); }
+    };
+    make.onchange = () => { if (make.value) load(model, `/api/models?year=${year.value}&make=${encodeURIComponent(make.value)}`, 'Model'); else { model.length = 1; model.disabled = true; } };
+    f.addEventListener('submit', () => store.set('jp-car', `${year.value} ${make.value} ${model.value}`));
+    if (year.value && !make.value) year.onchange();
+  });
+
+  $('.vin')?.addEventListener('submit', async e => {
+    e.preventDefault();
+    const i = $('#vin'), h = $('.hint'), v = i.value.toUpperCase().replace(/[\s-]/g, ''); i.value = v;
+    const say = (t, bad) => { h.textContent = t; h.classList.toggle('bad', !!bad); };
+    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(v)) return say('A VIN has 17 letters and numbers, without I, O or Q.', true);
+    say('Looking up your VIN');
+    try {
+      const d = (await (await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${v}?format=json`)).json()).Results[0];
+      if (!d.Make || !d.ModelYear || !d.Model) return say('We could not read this VIN. Check it, or choose your vehicle above.', true);
+      const mk = { BMW: 'BMW', GMC: 'GMC', MINI: 'MINI' }[d.Make] || d.Make.toLowerCase().replace(/(^|[ -])\w/g, c => c.toUpperCase());
+      store.set('jp-car', `${d.ModelYear} ${mk} ${d.Model}, VIN ${v}`);
+      location.href = '/parts?' + new URLSearchParams({ year: d.ModelYear, make: mk, model: d.Model });
+    } catch { say('The VIN service does not answer. Choose your vehicle above, or call us.', true); }
+  });
+
+  const box = $('#lines'); if (!box) return;
+  const draw = () => {
+    const l = list(); box.replaceChildren();
+    if (!l.length) {
+      const p = el('p', 'Your list is empty. '), a = el('a', 'Browse parts'); a.href = '/parts';
+      p.append(a, ', or describe what you need in the form.'); box.append(p); return;
+    }
+    l.forEach((x, i) => {
+      const r = el('div', null, 'line'), d = el('div'), q = el('input'), rm = el('button', 'Remove');
+      d.append(el('strong', x.d), `${x.b} ${x.n}`);
+      q.type = 'number'; q.min = 1; q.max = 99; q.value = x.q; q.setAttribute('aria-label', `Quantity of ${x.b} ${x.n}`);
+      q.onchange = () => { l[i].q = Math.min(99, Math.max(1, parseInt(q.value) || 1)); save(l); draw(); };
+      rm.type = 'button'; rm.setAttribute('aria-label', `Remove ${x.b} ${x.n}`); rm.onclick = () => { l.splice(i, 1); save(l); draw(); };
+      r.append(d, q, el('span', money(x.p * x.q), 'price'), rm); box.append(r);
+    });
+    const s = el('p', null, 'sum'); s.append(el('span', 'Total before tax'), el('span', money(l.reduce((t, x) => t + x.p * x.q, 0)))); box.append(s);
+  };
+  draw();
+  const f = $('#send'), val = id => $('#r-' + id).value.trim(); $('#r-car').value = store.get('jp-car', '');
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    const l = list(), err = $('.err'); err.textContent = '';
+    if (!val('name') || !val('phone')) { err.textContent = 'Fill in your name and phone number so we can answer.'; $(val('name') ? '#r-phone' : '#r-name').focus(); return; }
+    if (!l.length && !val('note')) { err.textContent = 'Add a part, or describe what you need.'; $('#r-note').focus(); return; }
+    const t = ['Parts request for JP Auto Parts', '', 'Name: ' + val('name'), 'Phone: ' + val('phone'), val('car') && 'Vehicle: ' + val('car'), val('get'), '',
+      ...l.map(x => `${x.q} x ${x.b} ${x.n}, ${x.d}, ${money(x.p)} each`), l.length ? 'Total before tax: ' + money(l.reduce((s, x) => s + x.p * x.q, 0)) : null, val('note') ? '\n' + val('note') : null].filter(x => x || x === '').join('\n');
+    if (e.submitter?.value === 'mail') location.href = `mailto:info@jpparts.ca?subject=${encodeURIComponent('Parts request from ' + val('name'))}&body=${encodeURIComponent(t)}`;
+    else window.open('https://wa.me/12896374422?text=' + encodeURIComponent(t), '_blank', 'noopener');
+  });
+})();
