@@ -1,5 +1,6 @@
 <?php if (!defined('JP')) exit;
 $q = str('q'); $year = (int) str('year'); $make = str('make'); $model = str('model'); $any = str('any') === '1'; $sort = str('sort'); $pg = max(1, min(500, (int) str('page'))); $per = 40;
+$start = !$cat && !$q && !$make && !$model && $pg === 1 && !$sort;
 $w = []; $a = []; $car = trim(($year ?: '') . " $make $model"); $undated = 0;
 foreach (array_slice(preg_split('/\s+/', strtoupper($q), -1, PREG_SPLIT_NO_EMPTY), 0, 6) as $x) { $w[] = "hay LIKE ? ESCAPE '\\'"; $a[] = '%' . addcslashes($x, '%_\\') . '%'; }
 if ($model) {
@@ -20,12 +21,24 @@ $self = $cat ? "/parts/$cat" : '/parts'; $name = $cat ? CATS[$cat][0] : 'Parts';
 $title = $car ? "$name for $car" : ($q ? "Results for “{$q}”" : ($cat ? $name : 'All parts'));
 head("$title | JP Auto Parts Toronto", ($cat || $car ? "$title" : 'Auto parts') . ', wholesale from JP Auto Parts in Toronto. Build a list, send it to the sales desk and we confirm price and fit.', url($self, ['make' => $model || $q ? '' : $make, 'page' => $pg > 1 ? $pg : '']),
   $cat ? ['@type' => 'BreadcrumbList', 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'name' => 'Parts', 'item' => base() . '/parts'], ['@type' => 'ListItem', 'position' => 2, 'name' => $name, 'item' => base() . $self]]] : null, $cat && $cat !== 'other' ? $cat : 'engine-cooling');
-band($title, $cat && !$car ? 'Wholesale supply for garages, body shops, dealers and fleets.' : '', $cat && $cat !== 'other' ? $cat : 'engine-cooling', $cat ? '<p class="crumb"><a href="/parts">All parts</a></p>' : ''); ?>
+if ($start) {
+  band('Parts', 'Choose a product group, or search by vehicle, VIN or part number.'); ?>
+<div class="wrap shop">
+<?php lookup(); ?>
+<h2 class="sub">Product groups</h2>
+<?php groups(array_values(array_diff(array_keys(CATS), ['other'])), cat_counts()); ?>
+<h2 class="sub">Makes</h2>
+<ul class="makes">
+<?php foreach (['Acura','Audi','BMW','Buick','Cadillac','Chevrolet','Chrysler','Dodge','Ford','GMC','Honda','Hyundai','Infiniti','Jeep','Kia','Lexus','Lincoln','Mazda','Mercedes-Benz','MINI','Mitsubishi','Nissan','Porsche','Ram','Subaru','Suzuki','Tesla','Toyota','Volkswagen','Volvo'] as $m) echo '<li><a href="' . e(url('/parts', ['make' => $m])) . '">' . e($m) . '</a></li>'; ?>
+</ul>
+</div>
+<?php foot(); return; }
+band($title, '', '<p class="crumb"><a href="/parts">Parts</a></p>'); ?>
 <div class="wrap shop">
 <div class="strip"><?php finder($year, $make, $model, $cat); ?></div>
 <div class="cols">
-<aside><details open><summary>Categories</summary><ul>
-<li><a href="<?= e(url('/parts', ['page' => ''] + $keep)) ?>"<?= $cat ? '' : ' aria-current="page"' ?>>All categories</a></li>
+<aside><details open><summary>Product groups</summary><ul>
+<li><a href="<?= e(url('/parts', ['page' => ''] + $keep)) ?>"<?= $cat ? '' : ' aria-current="page"' ?>>All product groups</a></li>
 <?php foreach (CATS as $k => [$n]) echo '<li><a href="' . e(url("/parts/$k", $keep)) . '"' . ($k === $cat ? ' aria-current="page"' : '') . '>' . e($n) . '</a></li>'; ?>
 </ul></details></aside>
 <div>

@@ -31,9 +31,9 @@ function head($title, $desc, $canonical, $schema = null, $image = 'suspension') 
 <meta property="og:type" content="website">
 <meta property="og:url" content="<?= e(base() . $canonical) ?>">
 <meta property="og:image" content="<?= e(base() . img($image)) ?>">
-<meta name="theme-color" content="#141212">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/assets/fonts/barlow-condensed-latin-700-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/barlow-condensed-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= asset('site.css') ?>">
 <script src="<?= asset('site.js') ?>" defer></script>
 <?php if ($schema) echo '<script type="application/ld+json">' . json_encode(['@context' => 'https://schema.org'] + $schema, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) . "</script>\n"; ?>
@@ -41,16 +41,10 @@ function head($title, $desc, $canonical, $schema = null, $image = 'suspension') 
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><div class="wrap">
-<a class="logo" href="/"><img src="/assets/logo-gold.svg" width="219" height="62" alt="JP Auto Parts, home"></a>
+<a class="logo" href="/"><img src="/assets/logo.svg" width="219" height="62" alt="JP Auto Parts, home"></a>
 <button class="menu" aria-expanded="false" aria-controls="nav">Menu</button>
-<nav id="nav" aria-label="Main">
-<div class="mega"><button aria-expanded="false" aria-controls="mega">Parts</button><div id="mega"><div class="wrap">
-<?php foreach (CATS as $k => [$t]) if ($k !== 'other') echo '<a href="/parts/' . $k . '"><img src="' . img($k) . '" width="64" height="48" alt="" loading="lazy">' . e($t) . '</a>'; ?>
-<a class="allparts" href="/parts">See all parts</a></div></div></div>
-<a href="/#makes">Makes</a><a href="/#supply">Who we supply</a><a href="/#ordering">How it works</a><a href="/contact">Contact</a>
-</nav>
-<a class="list" href="/request">My list <b data-count>0</b></a>
-<a class="btn" href="/trade">Get trade pricing</a>
+<nav id="nav" aria-label="Main"><a href="/parts">Parts</a><a href="/trade">Trade pricing</a><a href="/contact">Contact</a><a href="/request">My list <b data-count>0</b></a></nav>
+<a class="tel" href="tel:+14163985555"><?= PHONE ?></a>
 </div></header>
 <main id="main">
 <?php }
@@ -58,11 +52,11 @@ function head($title, $desc, $canonical, $schema = null, $image = 'suspension') 
 function foot() { ?>
 </main>
 <footer><div class="wrap">
-<img src="/assets/emblem.svg" width="170" height="201" alt="JP Auto Parts: performance, parts, accessories" loading="lazy">
-<div><h2>JP Auto Parts</h2><p>Wholesale auto parts<br>4471 Chesswood Drive<br>Toronto, ON M3J 2C3, Canada</p></div>
-<div><h2>Sales desk</h2><p>Phone <a href="tel:+14163985555"><?= PHONE ?></a><br>WhatsApp <a href="<?= wa() ?>">289-637-4422</a><br>Fax 416-398-5556<br><a href="mailto:<?= EMAIL ?>"><?= EMAIL ?></a></p></div>
-<div><h2>Go to</h2><p><a href="/parts">All parts</a><br><a href="/trade">Trade pricing</a><br><a href="/request">My list</a><br><a href="/contact">Directions</a></p></div>
-<p class="fine">&copy; <?= date('Y') ?> JP Auto Parts. Prices are in Canadian dollars, plus tax. Vehicle brand names and logos belong to their owners and show which cars our parts fit. <a href="/privacy">Privacy</a></p>
+<img src="/assets/emblem.svg" width="110" height="130" alt="JP Auto Parts emblem" loading="lazy">
+<p>4471 Chesswood Drive<br>Toronto, ON M3J 2C3<br>Canada</p>
+<p>Phone <a href="tel:+14163985555"><?= PHONE ?></a><br>Fax 416-398-5556<br><a href="mailto:<?= EMAIL ?>"><?= EMAIL ?></a></p>
+<p><a href="/parts">Parts</a><br><a href="/trade">Trade pricing</a><br><a href="/privacy">Privacy</a></p>
+<p class="fine">&copy; <?= date('Y') ?> JP Auto Parts. Prices are in Canadian dollars, plus tax. Vehicle brand names and logos belong to their owners.</p>
 </div></footer>
 <div class="dock"><a href="tel:+14163985555">Call</a><a href="<?= wa('Hi JP Auto Parts, I need a price on: ') ?>">WhatsApp</a><a href="/request">My list <b data-count>0</b></a></div>
 <div class="toast" role="status"></div>
@@ -92,11 +86,28 @@ function vin_form() { ?>
 function part_rows($list) { ?>
 <ul class="rows">
 <?php foreach ($list as $r) { ?>
-<li><img src="<?= img($r['cat'] === 'other' ? 'fuel-system' : $r['cat']) ?>" width="76" height="60" alt="" loading="lazy"><a href="<?= e(part_url($r)) ?>"><strong><?= e($r['descr']) ?></strong><span><?= e($r['brand'] . ' ' . $r['pn']) ?></span></a><span class="price"><?= money($r['price']) ?></span><button class="btn small" data-add="<?= e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])) ?>" aria-label="Add <?= e($r['brand'] . ' ' . $r['pn']) ?> to my list">Add</button></li>
+<li><a href="<?= e(part_url($r)) ?>"><strong><?= e($r['descr']) ?></strong><span><?= e($r['brand'] . ' ' . $r['pn']) ?></span></a><span class="price"><?= money($r['price']) ?></span><button class="btn small" data-add="<?= e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])) ?>" aria-label="Add <?= e($r['brand'] . ' ' . $r['pn']) ?> to my list">Add</button></li>
 <?php } ?>
 </ul>
 <?php }
 
-function band($title, $text, $image, $crumb = '') { ?>
-<div class="band"><img src="<?= img($image) ?>" width="1100" height="700" alt="" fetchpriority="high"><div class="wrap"><?= $crumb ?><h1><?= e($title) ?></h1><?php if ($text) echo '<p>' . e($text) . '</p>'; ?></div></div>
+function band($title, $text = '', $crumb = '') { ?>
+<div class="band"><div class="wrap"><?= $crumb ?><h1><?= e($title) ?></h1><?php if ($text) echo '<p>' . e($text) . '</p>'; ?></div></div>
+<?php }
+
+function groups($keys, $n) { ?>
+<ul class="groups">
+<?php foreach ($keys as $k) echo '<li><a href="/parts/' . $k . '"><img src="' . img($k) . '" width="900" height="800" alt="" loading="lazy"><b>' . e(CATS[$k][0]) . '</b>' . (isset($n[$k]) ? '<span>' . number_format($n[$k]) . ' parts</span>' : '') . '</a></li>'; ?>
+</ul>
+<?php }
+
+function lookup() { ?>
+<div class="lookup">
+<div class="tabs" role="tablist" aria-label="Find a part">
+<button role="tab" id="tab-car" aria-controls="p-car" aria-selected="true">Vehicle</button><button role="tab" id="tab-vin" aria-controls="p-vin" aria-selected="false" tabindex="-1">VIN</button><button role="tab" id="tab-num" aria-controls="p-num" aria-selected="false" tabindex="-1">Part number</button>
+</div>
+<div role="tabpanel" id="p-car" aria-labelledby="tab-car"><?php finder(); ?></div>
+<div role="tabpanel" id="p-vin" aria-labelledby="tab-vin" hidden><?php vin_form(); ?></div>
+<div role="tabpanel" id="p-num" aria-labelledby="tab-num" hidden><form class="num" action="/parts" role="search"><label for="hq">Part number or name</label><div><input id="hq" name="q" type="search" placeholder="1355076R or alternator" required><button class="btn">Show parts</button></div></form></div>
+</div>
 <?php }
