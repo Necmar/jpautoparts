@@ -4,7 +4,6 @@ Website of JP Auto Parts, Toronto. Plain PHP, no build step. Pushing to `main` d
 
 - `index.php`: routes. Pages are in `lib/pages`, shared parts in `lib/layout.php`.
 - `lib/data.php`: catalogue import and vehicle matching.
-- `lib/vehicles`: years, makes and models for the vehicle search.
 - `assets`: styles, script, photos (Unsplash licence) and Barlow fonts (OFL).
 
 ## Price list

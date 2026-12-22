@@ -1,0 +1,32 @@
+<?php
+define('JP', 1);
+require __DIR__ . '/lib/data.php';
+require __DIR__ . '/lib/layout.php';
+
+$path = trim(rawurldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: ''), '/');
+if (preg_match('/(^|\.)necmardemo\.nl$|^localhost/', strtok(host(), ':'))) header('X-Robots-Tag: noindex, nofollow');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('X-Frame-Options: SAMEORIGIN');
+
+if ($path === 'api/makes' || $path === 'api/models') {
+  header('Content-Type: application/json');
+  $y = (int) ($_GET['year'] ?? 0);
+  echo json_encode($path === 'api/makes' ? makes_for($y) : models_for($y, str('make')));
+  exit;
+}
+if ($path === 'sitemap.xml') {
+  header('Content-Type: application/xml');
+  echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
+  foreach (['', 'parts', 'contact', 'privacy'] as $p) echo '<url><loc>' . e(base() . '/' . $p) . '</loc></url>';
+  foreach (cat_counts() as $c => $n) if ($c !== 'other') echo '<url><loc>' . e(base() . "/parts/$c") . '</loc></url>';
+  exit('</urlset>');
+}
+if ($path === 'robots.txt') { header('Content-Type: text/plain'); exit("User-agent: *\nDisallow: /api/\nDisallow: /request\nSitemap: " . base() . "/sitemap.xml\n"); }
+
+$pages = ['' => 'home', 'parts' => 'parts', 'part' => 'part', 'request' => 'request', 'contact' => 'contact', 'privacy' => 'privacy'];
+$cat = '';
+if (preg_match('#^parts/([a-z-]+)$#', $path, $m) && isset(CATS[$m[1]])) { $cat = $m[1]; $path = 'parts'; }
+$page = $pages[$path] ?? '404';
+if ($page === '404') http_response_code(404);
+require __DIR__ . "/lib/pages/$page.php";
