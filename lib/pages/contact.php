@@ -1,7 +1,7 @@
 <?php if (!defined('JP')) exit;
 head('Contact and directions | JP Auto Parts Toronto', 'JP Auto Parts, 4471 Chesswood Drive, Toronto, ON M3J 2C3. Phone 416-398-5555, fax 416-398-5556.', '/contact', null, 'counter');
 $map = 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode('4471 Chesswood Drive, Toronto, ON M3J 2C3'); ?>
-<?php band("Talk to the sales desk", "Call, message or come to the counter on Chesswood Drive.", "counter"); ?>
+<?php band("Contact", "Call, message or come to the counter."); ?>
 <div class="wrap shop contact">
 <div class="part">
 <div><address>4471 Chesswood Drive<br>Toronto, ON M3J 2C3</address><p>Call before you drive over. We tell you whether the part is here and when we are open.</p><p><a class="btn" href="tel:+14163985555">Call <?= PHONE ?></a> <a class="btn plain" href="<?= e($map) ?>" target="_blank" rel="noopener">Open in Google Maps</a></p></div>
