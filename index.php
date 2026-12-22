@@ -1,10 +1,11 @@
 <?php
 define('JP', 1);
 require __DIR__ . '/lib/data.php';
+require __DIR__ . '/lib/sample.php';
 require __DIR__ . '/lib/layout.php';
 
 $path = trim(rawurldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: ''), '/');
-if (preg_match('/(^|\.)necmardemo\.nl$|^localhost/', strtok(host(), ':'))) header('X-Robots-Tag: noindex, nofollow');
+if (demo()) header('X-Robots-Tag: noindex, nofollow');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('X-Frame-Options: SAMEORIGIN');
