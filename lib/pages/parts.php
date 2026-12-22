@@ -1,0 +1,45 @@
+<?php if (!defined('JP')) exit;
+$q = str('q'); $year = (int) str('year'); $make = str('make'); $model = str('model'); $any = str('any') === '1'; $sort = str('sort'); $pg = max(1, min(500, (int) str('page'))); $per = 40;
+$w = []; $a = []; $car = trim(($year ?: '') . " $make $model"); $undated = 0;
+foreach (array_slice(preg_split('/\s+/', strtoupper($q), -1, PREG_SPLIT_NO_EMPTY), 0, 6) as $x) { $w[] = "hay LIKE ? ESCAPE '\\'"; $a[] = '%' . addcslashes($x, '%_\\') . '%'; }
+if ($model) {
+  $md = vehicle_models($make, $model); $w[] = $md ? 'md IN (' . implode(',', array_fill(0, count($md), '?')) . ')' : '0'; $a = [...$a, ...$md];
+} elseif ($make) { $w[] = 'mk=? COLLATE NOCASE'; $a[] = $make; }
+$count = function ($w, $a) { return (int) (rows('SELECT COUNT(*) n FROM parts' . ($w ? ' WHERE ' . implode(' AND ', $w) : ''), $a)[0]['n'] ?? 0); };
+if ($cat) { $w[] = 'cat=?'; $a[] = $cat; }
+if ($year && $model) {
+  $undated = $count([...$w, 'yf IS NULL'], $a);
+  if ($any) $w[] = '(yf IS NULL OR (yf<=? AND yt>=?))'; else $w[] = 'yf<=? AND yt>=?';
+  array_push($a, $year, $year);
+}
+$total = $count($w, $a); $last = max(1, (int) ceil($total / $per)); $pg = min($pg, $last);
+$order = ['price' => 'price', 'price-high' => 'price DESC'][$sort] ?? ($q || $model ? 'yf IS NULL, cat, descr' : 'descr');
+$list = rows('SELECT * FROM parts' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . " ORDER BY $order, id LIMIT $per OFFSET " . ($pg - 1) * $per, $a);
+$keep = ['q' => $q, 'year' => $year, 'make' => $make, 'model' => $model, 'any' => $any ? '1' : '', 'sort' => $sort];
+$self = $cat ? "/parts/$cat" : '/parts'; $name = $cat ? CATS[$cat][0] : 'Parts';
+$title = $car ? "$name for $car" : ($q ? "Results for “{$q}”" : ($cat ? $name : 'All parts'));
+head("$title | JP Auto Parts Toronto", ($cat || $car ? "$title" : 'Auto parts') . ' at JP Auto Parts in Toronto, with prices in Canadian dollars. Send your list and we confirm the fit before you order.', url($self, ['make' => $model || $q ? '' : $make, 'page' => $pg > 1 ? $pg : '']),
+  $cat ? ['@type' => 'BreadcrumbList', 'itemListElement' => [['@type' => 'ListItem', 'position' => 1, 'name' => 'Parts', 'item' => base() . '/parts'], ['@type' => 'ListItem', 'position' => 2, 'name' => $name, 'item' => base() . $self]]] : null); ?>
+<div class="wrap shop">
+<h1><?= e($title) ?></h1>
+<div class="strip"><?php finder($year, $make, $model, $cat); ?></div>
+<div class="cols">
+<aside><details open><summary>Categories</summary><ul>
+<li><a href="<?= e(url('/parts', ['page' => ''] + $keep)) ?>"<?= $cat ? '' : ' aria-current="page"' ?>>All categories</a></li>
+<?php foreach (CATS as $k => [$n]) echo '<li><a href="' . e(url("/parts/$k", $keep)) . '"' . ($k === $cat ? ' aria-current="page"' : '') . '>' . e($n) . '</a></li>'; ?>
+</ul></details></aside>
+<div>
+<?php if (!db()) { ?>
+<div class="empty"><h2>Prices are not online yet</h2><p><?= $car ? 'Tell us what you need for your ' . e($car) . ' and we look it up for you.' : 'Tell us what you need and we look it up for you.' ?></p><p><a class="btn" href="/request">Send a request</a> <a class="btn plain" href="tel:+14163985555">Call <?= PHONE ?></a></p></div>
+<?php } elseif (!$list) { ?>
+<div class="empty"><h2>Nothing listed for this search</h2><p><?= $car ? 'That does not mean we can’t get it. Many parts in our list have no vehicle printed with them.' : 'Check the part number, or try one word such as “alternator”.' ?> Call <a href="tel:+14163985555"><?= PHONE ?></a> or <a href="/request">send us a request</a>.</p></div>
+<?php } else { ?>
+<div class="meta"><p><?= number_format($total) . ($total === 1 ? ' part' : ' parts') ?></p><form action="<?= $self ?>"><?php foreach ($keep as $k => $v) if ($k !== 'sort' && $v) echo '<input type="hidden" name="' . $k . '" value="' . e($v) . '">'; ?><label for="sort">Sort by</label><select id="sort" name="sort"><option value="">Name</option><option value="price"<?= $sort === 'price' ? ' selected' : '' ?>>Lowest price</option><option value="price-high"<?= $sort === 'price-high' ? ' selected' : '' ?>>Highest price</option></select><noscript><button>Sort</button></noscript></form></div>
+<?php part_rows($list); ?>
+<?php if ($last > 1) { ?><nav class="pages" aria-label="Pages"><?php if ($pg > 1) echo '<a class="btn plain" rel="prev" href="' . e(url($self, ['page' => $pg - 1] + $keep)) . '">Previous</a>'; ?><span>Page <?= $pg ?> of <?= number_format($last) ?></span><?php if ($pg < $last) echo '<a class="btn plain" rel="next" href="' . e(url($self, ['page' => $pg + 1] + $keep)) . '">Next</a>'; ?></nav><?php } } ?>
+<?php if ($undated && !$any) echo '<p class="note">' . number_format($undated) . ' more ' . ($undated === 1 ? 'part names' : 'parts name') . ' this model without a year. <a href="' . e(url($self, ['any' => '1'] + $keep)) . '">Show those too</a></p>'; ?>
+<?php if ($car && $list) echo '<p class="note">Matches come from the vehicle and years in our price list. Engine, trim and side can still differ, so we confirm the fit before you order.</p>'; ?>
+</div>
+</div>
+</div>
+<?php foot();
