@@ -13,6 +13,18 @@
 
   const menu = $('.menu');
   menu.onclick = () => menu.setAttribute('aria-expanded', $('#nav').classList.toggle('open'));
+  const slides = $$('.slide'), dots = $$('[data-go]'), hold = $('.hold');
+  if (slides.length) {
+    let at = 0, run = !matchMedia('(prefers-reduced-motion:reduce)').matches;
+    const go = i => { at = i % slides.length; slides.forEach((s, k) => s.classList.toggle('on', k === at)); dots.forEach((d, k) => k === at ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')); };
+    const stop = () => { run = false; hold.textContent = 'Play'; };
+    if (!run) hold.textContent = 'Play';
+    dots.forEach((d, i) => d.onclick = () => { stop(); go(i); });
+    hold.onclick = () => { run = !run; hold.textContent = run ? 'Pause' : 'Play'; };
+    $('.lookup').addEventListener('focusin', stop);
+    setInterval(() => run && !document.hidden && go(at + 1), 7000);
+  }
+
   const tabs = $$('[role=tab]');
   const pick = t => tabs.forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; document.getElementById(x.getAttribute('aria-controls')).hidden = !on; });
   tabs.forEach((t, i) => {
@@ -27,7 +39,7 @@
     const b = e.target.closest('[data-add]'); if (!b) return;
     const p = JSON.parse(b.dataset.add), l = list(), hit = l.find(x => x.b === p.b && x.n === p.n);
     hit ? hit.q++ : l.push({ ...p, q: 1 }); save(l);
-    const t = $('.toast'); t.textContent = `${p.b} ${p.n} added to your list`; t.classList.add('on');
+    const t = $('.toast'); t.textContent = `${p.b === 'Sample' ? p.d : p.b + ' ' + p.n} added to your list`; t.classList.add('on');
     clearTimeout(timer); timer = setTimeout(() => t.classList.remove('on'), 2500);
   });
 
