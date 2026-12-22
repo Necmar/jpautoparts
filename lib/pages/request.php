@@ -11,7 +11,7 @@ head('My parts list | JP Auto Parts', 'Send your parts list to JP Auto Parts in 
 <label for="r-biz">Business name</label><input id="r-biz" autocomplete="organization">
 <label for="r-phone">Phone</label><input id="r-phone" type="tel" autocomplete="tel" required>
 <label for="r-car">Vehicle or VIN</label><input id="r-car" placeholder="2015 Honda Civic">
-<label for="r-get">How do you want to get it?</label><select id="r-get"><option>Pick up at the shop</option><option>Ask about delivery</option></select>
+<label for="r-get">How do you want to get it?</label><select id="r-get"><option>Pick up at the shop</option><option>Deliver it, within two days</option></select>
 <label for="r-note">Anything else?</label><textarea id="r-note" rows="3" placeholder="Parts you could not find, engine size, left or right side"></textarea>
 <p class="err" role="alert"></p>
 <button class="btn" value="wa">Send by WhatsApp</button><button class="btn plain" value="mail">Send by email</button>

@@ -3,12 +3,13 @@ $q = str('q'); $year = (int) str('year'); $make = str('make'); $model = str('mod
 $start = !$cat && !$q && !$make && !$model && $pg === 1 && !$sort;
 $w = []; $a = []; $car = trim(($year ?: '') . " $make $model"); $undated = 0;
 foreach (array_slice(preg_split('/\s+/', strtoupper($q), -1, PREG_SPLIT_NO_EMPTY), 0, 6) as $x) { $w[] = "hay LIKE ? ESCAPE '\\'"; $a[] = '%' . addcslashes($x, '%_\\') . '%'; }
-if ($model) {
+if (sample()) { /* example products are not tied to a vehicle */ }
+elseif ($model) {
   $md = vehicle_models($make, $model); $w[] = $md ? 'md IN (' . implode(',', array_fill(0, count($md), '?')) . ')' : '0'; $a = [...$a, ...$md];
 } elseif ($make) { $w[] = 'mk=? COLLATE NOCASE'; $a[] = $make; }
 $count = function ($w, $a) { return (int) (rows('SELECT COUNT(*) n FROM parts' . ($w ? ' WHERE ' . implode(' AND ', $w) : ''), $a)[0]['n'] ?? 0); };
 if ($cat) { $w[] = 'cat=?'; $a[] = $cat; }
-if ($year && $model) {
+if ($year && $model && !sample()) {
   $undated = $count([...$w, 'yf IS NULL'], $a);
   if ($any) $w[] = '(yf IS NULL OR (yf<=? AND yt>=?))'; else $w[] = 'yf<=? AND yt>=?';
   array_push($a, $year, $year);
@@ -51,7 +52,7 @@ band($title, '', '<p class="crumb"><a href="/parts">Parts</a></p>'); ?>
 <?php part_rows($list); ?>
 <?php if ($last > 1) { ?><nav class="pages" aria-label="Pages"><?php if ($pg > 1) echo '<a class="btn plain" rel="prev" href="' . e(url($self, ['page' => $pg - 1] + $keep)) . '">Previous</a>'; ?><span>Page <?= $pg ?> of <?= number_format($last) ?></span><?php if ($pg < $last) echo '<a class="btn plain" rel="next" href="' . e(url($self, ['page' => $pg + 1] + $keep)) . '">Next</a>'; ?></nav><?php } } ?>
 <?php if ($undated && !$any) echo '<p class="note">' . number_format($undated) . ' more ' . ($undated === 1 ? 'part names' : 'parts name') . ' this model without a year. <a href="' . e(url($self, ['any' => '1'] + $keep)) . '">Show those too</a></p>'; ?>
-<?php if ($car && $list) echo '<p class="note">Matches come from the vehicle and years in our price list. Engine, trim and side can still differ, so we confirm the fit before you order.</p>'; ?>
+<?php if ($car && $list && !sample()) echo '<p class="note">Matches come from the vehicle and years in our price list. Engine, trim and side can still differ, so we confirm the fit before you order.</p>'; ?>
 </div>
 </div>
 </div>
