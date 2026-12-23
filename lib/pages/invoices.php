@@ -1,5 +1,5 @@
 <?php if (!defined('JP') || !is_admin()) exit;
-function invoices_page($error) { $is = q('SELECT i.*, c.business, o.ref FROM invoices i LEFT JOIN customers c ON c.id=i.cid LEFT JOIN orders o ON o.id=i.oid ORDER BY i.year DESC, i.seq DESC LIMIT 500')->fetchAll(); $s = invoice_settings(); $v = fn($k) => e($_SERVER['REQUEST_METHOD'] === 'POST' ? field($k, 400, true) : $s[$k]); ?>
+function invoices_page($error) { missing_invoices(); $is = q('SELECT i.*, c.business, o.ref FROM invoices i LEFT JOIN customers c ON c.id=i.cid LEFT JOIN orders o ON o.id=i.oid ORDER BY i.year DESC, i.seq DESC LIMIT 500')->fetchAll(); $s = invoice_settings(); $v = fn($k) => e($_SERVER['REQUEST_METHOD'] === 'POST' ? field($k, 400, true) : $s[$k]); ?>
 <?php if ($error) echo '<p class="ok bad" role="alert">' . e($error) . '</p>'; ?>
 <?php if (str('ok') === 'test') echo '<p class="ok" role="status">The test is sent to ' . e(me()['email']) . '.</p>'; elseif (str('ok') === 'notest') echo '<p class="ok bad" role="alert">The test could not be sent.</p>'; ?>
 <h1>Invoices</h1><p class="intro">An order with the status Completed gets an invoice by itself. The customer receives it by email as a PDF.</p>
@@ -16,7 +16,7 @@ if (!$is) echo '<p>There are no invoices yet.</p>'; else { ?><table class="tab">
 <div class="acts"><button class="btn">Save details</button></div></form>
 <?php }
 /* on the page of one order */
-function invoice_box($o) { $i = invoice('oid', $o['id']); if (!$i && $o['status'] !== 'done') return; ?>
+function invoice_box($o) { if ($o['status'] === 'done') missing_invoices($o['cid']); $i = invoice('oid', $o['id']); if (!$i && !invoice_link($o, '')) return; ?>
 <div class="inv"><h3>Invoice</h3><?php if ($i) { ?><p><a href="/admin/invoice?no=<?= e($i['no']) ?>" target="_blank"><?= e($i['no']) ?></a>, <?= date('M j, Y', $i['at']) ?>, <?= money($i['total']) ?> with tax. <a href="/admin/invoice?no=<?= e($i['no']) ?>&amp;save=1">Download</a></p><?php if ($o['status'] !== 'done') echo '<p>This order had the status Completed before. The invoice stays as it is.</p>'; }
-else echo '<p>This order has no invoice yet.</p>'; if ($o['status'] === 'done') { ?><form method="post" action="/admin/invoice"><?= csrf() ?><input type="hidden" name="ref" value="<?= e($o['ref']) ?>"><button class="btn plain"><?= $i ? 'Email the invoice again' : 'Make and email the invoice' ?></button></form><?php } ?></div>
+else echo '<p>The invoice is made when the order gets the status Completed. Until then the customer can <a href="' . e(invoice_link($o, '/admin')[1]) . '">download a pro forma invoice</a>.</p>'; if ($o['status'] === 'done') { ?><form method="post" action="/admin/invoice"><?= csrf() ?><input type="hidden" name="ref" value="<?= e($o['ref']) ?>"><button class="btn plain"><?= $i ? 'Email the invoice again' : 'Make and email the invoice' ?></button></form><?php } ?></div>
 <?php }

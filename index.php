@@ -57,10 +57,10 @@ if (preg_match('~^(login|password|account|admin)(/|$)~', $path)) {
   }
   if (preg_match('~^admin~', $path) && !is_admin()) go('/login');
   if ($path === 'admin/costs.csv') cost_sheet();
-  if ($path === 'admin/invoice') show_invoice(invoice('no', str('no')));
+  if ($path === 'admin/invoice') show_invoice();
   if ($path === 'admin/costs') $path = 'admin/prices';
   if (preg_match('~^account~', $path) && !buyer()) go(is_admin() ? '/admin' : '/login');
-  if ($path === 'account/invoice') { $i = invoice('no', str('no')); show_invoice($i && (int) $i['cid'] === (int) buyer()['id'] ? $i : null); }
+  if ($path === 'account/invoice') show_invoice(buyer()['id']);
   if ($path === 'login' && me()) go(is_admin() ? '/admin' : '/account');
 }
 $pages = ['login' => 'login', 'password' => 'login', 'account' => 'account', 'account/order' => 'account', 'admin' => 'admin', 'admin/order' => 'admin', 'admin/customers' => 'admin', 'admin/customer' => 'admin', 'admin/requests' => 'admin', 'admin/prices' => 'admin', 'admin/levels' => 'admin', 'admin/invoices' => 'admin', 'admin/check' => 'admin', '' => 'home', 'parts' => 'parts', 'part' => 'part', 'request' => 'request', 'trade' => 'trade', 'contact' => 'contact', 'privacy' => 'privacy'];
