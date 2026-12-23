@@ -18,6 +18,14 @@ function ship_address() {
   if (!str_contains(POSTAL[$a['postal'][0]], $a['prov'])) return [null, 'This postal code is not in ' . PROVINCES[$a['prov']][0] . '. Check the postal code and the province.', 'postal'];
   $a['postal'] = substr($a['postal'], 0, 3) . ' ' . substr($a['postal'], 3); return [$a];
 }
+/* the fields for it, on the list of the customer and on the order form of the sales desk */
+function ship_fields($a) { ?>
+<fieldset id="ship" hidden data-fee="<?= e(json_encode(delivery_settings())) ?>"<?= hidden() ? ' data-hidden' : '' ?>><legend>Delivery address</legend>
+<label for="r-st">Street and number</label><input id="r-st" name="street" autocomplete="street-address" maxlength="100" value="<?= e($a['street']) ?>">
+<label for="r-ci">City</label><input id="r-ci" name="city" autocomplete="address-level2" maxlength="60" value="<?= e($a['city']) ?>">
+<div class="two"><div><label for="r-pr">Province</label><select id="r-pr" name="prov"><?php foreach (PROVINCES as $k => $x) echo "<option value=\"$k\"" . ($k === $a['prov'] ? ' selected' : '') . ">$x[0]</option>"; ?></select></div><div><label for="r-pc">Postal code</label><input id="r-pc" name="postal" autocomplete="postal-code" autocapitalize="characters" maxlength="7" placeholder="M3J 2C3" value="<?= e($a['postal']) ?>"></div></div>
+<p id="fee" role="status"></p></fieldset>
+<?php }
 function ship_text($a) { return "$a[street]\n$a[city], $a[prov] $a[postal]"; }
 
 function delivery_tables($db) {
