@@ -72,6 +72,7 @@ function handle_request() {
   if (field('website') !== '') return [200, ['ok' => true, 'ref' => 'JP-000000', 'mail' => false]];
   $kind = ['quick' => 'Price request', 'list' => 'Parts list', 'trade' => 'Trade pricing request'][field('kind')] ?? null; if (!$kind) return $fail('Use the form on the website.');
   $v = ['name' => field('name', 80), 'biz' => field('biz', 80), 'type' => field('type', 40), 'phone' => field('phone', 30), 'email' => field('email', 120), 'car' => field('car', 140), 'get' => field('get', 60), 'part' => field('part', 160), 'note' => field('note', 2000, true)];
+  if ($kind === 'Trade pricing request' && $v['email'] === '') return $fail('Fill in your email address. You log in with it later.', 'email');
   [$items, $sum, $open] = request_items();
   if ($kind === 'Trade pricing request' && $v['biz'] === '') return $fail('Fill in your business name.', 'biz');
   if ($kind !== 'Price request' && $v['name'] === '') return $fail('Fill in your name.', 'name');
@@ -90,6 +91,11 @@ function handle_request() {
   if ($v['note'] !== '') $t .= "\n" . ($kind === 'Trade pricing request' ? 'Buys most' : 'Message') . ":\n$v[note]\n";
   if ($items) $t .= "\nParts:\n" . implode("\n", $items) . "\n\nTotal before tax: " . money($sum) . ($open ? ', without the parts to check' : '') . "\n";
   if ($photo) $t .= "\nPhoto attached.\n";
+  if ($kind === 'Trade pricing request' && acc()) {
+    $c = one('SELECT * FROM customers WHERE email=?', [$v['email']]);
+    if (!$c) { q('INSERT INTO customers(email,business,name,phone,note,created) VALUES(?,?,?,?,?,?)', [strtolower($v['email']), $v['biz'], $v['name'], $v['phone'], trim("$v[type]\n$v[note]"), time()]); $c = ['id' => acc()->lastInsertId(), 'role' => 'customer']; }
+    if ($c['role'] === 'customer') $t .= "\nSet discounts and send the login link: " . base() . "/admin/customer?id=$c[id]\n";
+  }
   $t .= "\nSent from " . base() . ' on ' . date('Y-m-d H:i') . ' (' . date_default_timezone_get() . ")\n";
 
   $saved = false;
@@ -113,7 +119,7 @@ function match_numbers() {
   $in = json_decode((string) file_get_contents('php://input', false, null, 0, 40000), true); $want = [];
   foreach (array_slice(is_array($in) ? $in : [], 0, 200) as $x) if (is_string($x['n'] ?? null)) $want[] = preg_replace('/[^A-Z0-9]/', '', strtoupper(mb_substr($x['n'], 0, 40)));
   $hit = []; $keys = array_values(array_unique(array_filter($want, fn($k) => strlen($k) > 2)));
-  if ($keys) foreach (rows("SELECT brand,pn,title,price, UPPER(REPLACE(REPLACE(REPLACE(REPLACE(pn,'-',''),' ',''),'.',''),'/','')) k FROM parts WHERE k IN (" . implode(',', array_fill(0, count($keys), '?')) . ') ORDER BY price', $keys) as $r)
-    if (count($hit[$r['k']] ?? []) < 6) $hit[$r['k']][] = ['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['title'], 'p' => (int) $r['price']];
+  if ($keys) foreach (rows("SELECT brand,pn,title,price,cat, UPPER(REPLACE(REPLACE(REPLACE(REPLACE(pn,'-',''),' ',''),'.',''),'/','')) k FROM parts WHERE k IN (" . implode(',', array_fill(0, count($keys), '?')) . ') ORDER BY price', $keys) as $r)
+    if (count($hit[$r['k']] ?? []) < 6) $hit[$r['k']][] = ['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['title'], 'p' => net($r)];
   return array_map(fn($k) => $hit[$k] ?? [], $want);
 }

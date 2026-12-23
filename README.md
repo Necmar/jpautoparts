@@ -17,3 +17,8 @@ the number in `DB_FILE` (`lib/data.php`) and the site imports the price list aga
 ## Requests
 `lib/send.php` mails the forms to `LEAD_TO` and keeps a copy for 180 days in `jpautoparts-data/requests.sqlite`,
 outside the website folder.
+
+## Business accounts
+`lib/auth.php`: log in, discounts per product group, orders. Everything is in `jpautoparts-data/accounts.sqlite`.
+The first admin asks for a link on `/login` with the address in `LEAD_TO`. If that mail does not arrive, the link
+is also in `jpautoparts-data/admin-login-link.txt`. New price lists are uploaded on `/admin/prices`.

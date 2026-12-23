@@ -123,21 +123,22 @@
     f.addEventListener('input', e => e.target.removeAttribute('aria-invalid'));
     f.addEventListener('submit', async e => {
       e.preventDefault();
-      const b = $('.btn:not(.plain)', f), err = $('.err', f), kind = f.elements.kind.value; if (b.disabled) return;
+      const b = $('.btn:not(.plain)', f), label = b.textContent, err = $('.err', f), kind = f.elements.kind.value; if (b.disabled) return;
       $$('[aria-invalid]', f).forEach(x => x.removeAttribute('aria-invalid'));
       err.textContent = ''; b.disabled = true; b.textContent = 'Sending';
-      if (kind === 'list') f.elements.items.value = JSON.stringify(list().map(x => ({ b: x.b, n: x.n, q: x.q })));
+      if (kind !== 'quick' && f.elements.items) f.elements.items.value = JSON.stringify(list().map(x => ({ b: x.b, n: x.n, q: x.q })));
       const d = new FormData(f), file = f.elements.photo?.files[0];
       if (file) { const s = await shrink(file); d.set('photo', s, s === file ? file.name : 'photo.jpg'); }
       let a; try { a = await (await fetch('/send', { method: 'POST', body: d })).json(); } catch { a = { error: 'Your request did not go through. Check your connection, or call 416-398-5555.' }; }
       if (!a.ok) {
-        err.textContent = a.error; b.disabled = false; b.textContent = 'Send request';
+        err.textContent = a.error; b.disabled = false; b.textContent = label;
         const x = a.field && f.elements[a.field]; if (x) { x.setAttribute('aria-invalid', 'true'); x.focus(); } return;
       }
-      if (kind === 'list') { save([]); redraw?.(); }
-      const done = el('div', null, 'sent'), h = el('h2', 'Request sent'); h.tabIndex = -1;
+      if (kind === 'list' || kind === 'order') { save([]); redraw?.(); }
+      const done = el('div', null, 'sent'), h = el('h2', a.order ? 'Order placed' : 'Request sent'); h.tabIndex = -1;
       done.append(h, el('p', 'Thank you. The sales desk checks it and contacts you.'), el('p', `Your reference: ${a.ref}`, 'ref'));
       if (a.mail) done.append(el('p', 'We also sent you a confirmation by email.'));
+      if (a.order) { const v = el('p'), w = el('a', 'View your order'); w.href = a.order; v.append(w); done.append(v); }
       const call = el('p', 'Questions? Call '), t = el('a', '416-398-5555'); t.href = 'tel:+14163985555'; call.append(t); done.append(call);
       f.replaceChildren(done); h.focus();
     });
@@ -154,6 +155,23 @@
   });
   $('.close', ask).onclick = () => ask.close();
   ask.addEventListener('click', e => { if (e.target === ask) ask.close(); });
+
+  $('[data-again]')?.addEventListener('click', e => {
+    const l = list(); JSON.parse(e.target.dataset.again).forEach(p => { const h = l.find(x => x.b === p.b && x.n === p.n); h ? h.q = Math.min(999, h.q + p.q) : l.push(p); });
+    save(l); location.href = '/request';
+  });
+  $('[data-fill]')?.addEventListener('click', () => { const v = $('#all').value; $$('[data-pct]').forEach(x => x.value = v); });
+  $('#pricelist')?.addEventListener('submit', async e => {
+    e.preventDefault(); const f = e.target, file = f.elements.file.files[0], out = $('.err', f), b = $('.btn', f); if (!file) { out.textContent = 'Choose a file first.'; return; }
+    b.disabled = true; const step = 900000;
+    try {
+      for (let at = 0; at < file.size; at += step) {
+        out.textContent = at + step < file.size ? `Uploading, ${Math.round(at / file.size * 100)}%` : 'Reading the price list. This can take a minute.';
+        const a = await (await fetch(`/admin/upload?at=${at}&total=${file.size}`, { method: 'POST', headers: { 'X-CSRF': f.elements.csrf.value, 'Content-Type': 'application/octet-stream' }, body: file.slice(at, at + step) })).json();
+        if (!a.ok) throw a.error; if (a.done) { location.href = '/admin/prices?ok=prices'; return; }
+      }
+    } catch (x) { out.textContent = typeof x === 'string' ? x : 'The upload was interrupted. Try again.'; b.disabled = false; }
+  });
 
   const box = $('#lines'); if (!box) return;
   const total = l => l.reduce((t, x) => t + (x.p || 0) * x.q, 0);
@@ -173,9 +191,11 @@
       });
       const s = el('p', null, 'sum'); s.append(el('span', l.some(x => x.p == null) ? 'Total before tax, without the parts on request' : 'Total before tax'), el('span', money(total(l)))); box.append(s);
     }
-    $('#wa').href = 'https://wa.me/12896374422' + (l.length ? '?text=' + encodeURIComponent(['Parts request for JP Auto Parts', '', ...l.map(x => `${x.q} x ${x.b} ${x.n}, ${x.d}`)].join('\n').slice(0, 1800)) : '');
+    if ($('#wa')) $('#wa').href = 'https://wa.me/12896374422' + (l.length ? '?text=' + encodeURIComponent(['Parts request for JP Auto Parts', '', ...l.map(x => `${x.q} x ${x.b} ${x.n}, ${x.d}`)].join('\n').slice(0, 1800)) : '');
   };
   draw();
+  /* prices can differ since the part was added, for example after logging in */
+  if (list().some(x => x.b)) fetch('/api/prices', { method: 'POST', body: JSON.stringify(list().map(x => ({ b: x.b, n: x.n }))) }).then(r => r.json()).then(p => { const l = list(); if (p.length !== l.length) return; l.forEach((x, i) => { if (p[i] != null) x.p = p[i]; }); save(l); draw(); }).catch(() => {});
 
   /* "1355076R 4", "4 x 1355076R", "1355076R;4" or two columns from Excel */
   const parse = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(s => {

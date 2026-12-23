@@ -7,7 +7,7 @@ const EMAIL = 'info@jpparts.ca';
 
 function e($s) { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
 function str($k) { $v = $_GET[$k] ?? ''; return is_string($v) ? trim(mb_substr($v, 0, 80)) : ''; }
-function host() { return preg_match('/^[a-z0-9.-]+(:\d+)?$/i', $_SERVER['HTTP_HOST'] ?? '') ? $_SERVER['HTTP_HOST'] : 'jpautoparts.necmardemo.nl'; }
+function host() { return preg_match('/^(([a-z0-9-]+\.)*(necmardemo\.nl|jpparts\.ca)|localhost(:\d+)?)$/i', $_SERVER['HTTP_HOST'] ?? '') ? $_SERVER['HTTP_HOST'] : 'jpautoparts.necmardemo.nl'; }
 function base() { return (str_starts_with(host(), 'localhost') ? 'http://' : 'https://') . host(); }
 function money($c) { return '$' . number_format($c / 100, 2); }
 function url($p, $q = []) { $q = array_filter($q, fn($v) => $v !== '' && $v !== null && $v !== 0); return $p . ($q ? '?' . http_build_query($q) : ''); }
@@ -18,12 +18,12 @@ function img($n) { static $u = []; return $u[$n] ??= asset("img/$n.webp"); }
 /* example hours: only shown on the demo site. Fill in the real ones and drop the demo() check. */
 function hours() { return demo() ? ['Mon to Fri' => '8:00 to 18:00', 'Saturday' => '9:00 to 14:00', 'Sunday' => 'closed'] : []; }
 function pic($r) { return img($r['img'] ?? ($r['cat'] === 'other' ? 'engine-cooling' : $r['cat'])); }
-function add_data($r) { return e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['title'], 'p' => (int) $r['price']])); }
+function add_data($r) { return e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['title'], 'p' => net($r)])); }
 function wa($t = '') { return 'https://wa.me/' . WHATSAPP . ($t ? '?text=' . rawurlencode($t) : ''); }
 
 function group_links() { $o = []; foreach (DEPTS as $d) foreach ($d[1] as $k) $o[$k] = CATS[$k][0]; return $o; }
 function icon($n) {
-  $d = ['search' => '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>', 'phone' => '<path d="M5 3h4l2 5-2.5 1.8a12 12 0 0 0 5.700 5.700L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>', 'list' => '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'][$n];
+  $d = ['search' => '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>', 'user' => '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/>', 'phone' => '<path d="M5 3h4l2 5-2.5 1.8a12 12 0 0 0 5.700 5.700L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>', 'list' => '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'][$n];
   return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 }
 
@@ -59,10 +59,11 @@ function head($title, $desc, $canonical, $schema = null, $image = 'hero-parts') 
 <?php foreach (DEPTS as [$name, $list]) { echo '<div><b>' . e($name) . '</b><ul>'; foreach ($list as $k) echo '<li><a href="/parts/' . $k . '">' . e(CATS[$k][0]) . '</a></li>'; echo '</ul></div>'; } ?>
 <p><a href="/parts">Search all parts and makes</a></p>
 </div></div></details>
-<a href="/trade"<?= $on('/trade') ?>>Trade pricing</a><a href="/contact"<?= $on('/contact') ?>>Contact</a>
-<form class="find" action="/parts" role="search"><label for="hs">Search by part number or name</label><input id="hs" name="q" type="search" value="<?= e(str('q')) ?>" placeholder="Part number or name" required><button aria-label="Search"><?= icon('search') ?></button></form>
+<a href="/trade"<?= $on('/trade') ?>>Trade pricing</a><a href="/contact"<?= $on('/contact') ?>>Contact</a><a class="navuser" href="<?= me() ? (is_admin() ? '/admin' : '/account') : '/login' ?>"><?= me() ? (is_admin() ? 'Admin' : 'My account') : 'Business log in' ?></a>
+<form class="find" action="/parts" role="search"><label for="hs">Search by part number or name</label><input id="hs" name="q" type="search" value="<?= e(str('q')) ?>" placeholder="Find a part" required><button aria-label="Search"><?= icon('search') ?></button></form>
 </nav>
 <a class="tel" href="tel:+14163985555"><?= icon('phone') ?><?= PHONE ?></a>
+<a class="user" href="<?= me() ? (is_admin() ? '/admin' : '/account') : '/login' ?>"<?= $on('/account') . $on('/admin') . $on('/login') ?>><?= icon('user') ?><?= me() ? (is_admin() ? 'Admin' : 'Account') : 'Log in' ?></a>
 <a class="mylist" href="/request"<?= $on('/request') ?>><?= icon('list') ?><span>My list</span> <b data-count>0</b></a>
 <button class="menu" aria-expanded="false" aria-controls="nav">Menu</button>
 </div></header>
@@ -74,7 +75,7 @@ function foot() { ?>
 <footer><div class="wrap">
 <div class="who"><img src="/assets/emblem.svg" width="110" height="130" alt="" loading="lazy"><div><h2>JP Auto Parts</h2><p>Wholesale auto parts for garages, body shops, dealers and fleets in Toronto.</p></div></div>
 <div class="wide"><h2>Parts</h2><ul class="two"><?php foreach (group_links() as $k => $n) echo '<li><a href="/parts/' . $k . '">' . e($n) . '</a></li>'; ?></ul></div>
-<div><h2>Buying from us</h2><ul><li><a href="/parts">Find a part</a></li><li><a href="/trade">Trade pricing</a></li><li><a href="/request">My list</a></li><li><a href="/contact">Contact</a></li></ul></div>
+<div><h2>Buying from us</h2><ul><li><a href="/parts">Find a part</a></li><li><a href="/trade">Trade pricing</a></li><li><a href="/request">My list</a></li><li><a href="/login">Business log in</a></li><li><a href="/contact">Contact</a></li></ul></div>
 <div><h2>Sales desk</h2><ul><li><a href="tel:+14163985555"><?= PHONE ?></a></li><li><a href="<?= wa() ?>" target="_blank" rel="noopener">WhatsApp <span class="nb">289-637-4422</span></a></li><li><a href="mailto:<?= EMAIL ?>"><?= EMAIL ?></a></li><li>Fax 416-398-5556</li></ul></div>
 <div><h2>Visit us</h2><address>4471 Chesswood Drive<br>Toronto, ON M3J 2C3</address><p><a href="https://www.google.com/maps/search/?api=1&amp;query=4471+Chesswood+Drive+Toronto+ON+M3J+2C3" target="_blank" rel="noopener">Get directions</a></p>
 <?php if (hours()) { echo '<dl>'; foreach (hours() as $d => $t) echo "<div><dt>$d</dt><dd>$t</dd></div>"; echo '</dl>'; } ?></div>
@@ -115,7 +116,7 @@ function ask_button($r) { return '<button class="ask" data-ask="' . add_data($r)
 function part_rows($list) { ?>
 <ul class="rows">
 <?php foreach ($list as $r) { ?>
-<li><img src="<?= pic($r) ?>" width="88" height="66" alt="" loading="lazy"><div><a href="<?= e(part_url($r)) ?>"><strong><?= e($r['title']) ?></strong><span><?= e(part_no($r)) ?></span></a><?= ask_button($r) ?></div><span class="price"><?= money($r['price']) ?></span><button class="btn small" data-add="<?= add_data($r) ?>" aria-label="Add <?= e($r['title'] . ', ' . part_no($r)) ?> to my list">Add</button></li>
+<li><img src="<?= pic($r) ?>" width="88" height="66" alt="" loading="lazy"><div><a href="<?= e(part_url($r)) ?>"><strong><?= e($r['title']) ?></strong><span><?= e(part_no($r)) ?></span></a><?= ask_button($r) ?></div><?= price_tag($r) ?><button class="btn small" data-add="<?= add_data($r) ?>" aria-label="Add <?= e($r['title'] . ', ' . part_no($r)) ?> to my list">Add</button></li>
 <?php } ?>
 </ul>
 <?php }
@@ -146,6 +147,14 @@ function group_tiles() { ?>
 <ul class="tiles">
 <?php foreach (group_links() as $k => $n) echo '<li><a href="/parts/' . $k . '"><svg viewBox="0 0 48 48" aria-hidden="true">' . GROUP_ICONS[$k] . '</svg>' . e($n) . '</a></li>'; ?>
 </ul>
+<?php }
+
+function status_tag($s) { return '<span class="st ' . e($s) . '">' . e(STATUSES[$s] ?? $s) . '</span>'; }
+function order_table($lines, $o) { ?>
+<table class="tab"><thead><tr><th>Part</th><th class="r">Quantity</th><th class="r">Price</th><th class="r">Total</th></tr></thead><tbody>
+<?php foreach ($lines as $x) echo '<tr><td class="lead">' . e($x['d']) . '<small>' . e(trim(($x['b'] === 'Sample' ? '' : $x['b']) . ' ' . $x['n'])) . '</small></td><td class="r" data-l="Quantity">' . (int) $x['q'] . '</td><td class="r" data-l="Price">' . ($x['p'] === null ? 'On request' : money($x['p'])) . '</td><td class="r" data-l="Total">' . ($x['p'] === null ? '' : money($x['p'] * $x['q'])) . '</td></tr>'; ?>
+</tbody></table>
+<p class="sum"><span>Total before tax<?= $o['open'] ? ', without the parts on request' : '' ?></span><span><?= money($o['total']) ?></span></p>
 <?php }
 
 /* $id keeps the field ids apart: q on the homepage, a in the dialog */
@@ -179,7 +188,7 @@ function lookup() { ?>
 function cards($list) { ?>
 <ul class="cards">
 <?php foreach ($list as $r) { ?>
-<li><a href="<?= e(part_url($r)) ?>"><img src="<?= pic($r) ?>" width="800" height="600" alt="" loading="lazy"><b><?= e($r['title']) ?></b><span><?= e(part_no($r)) ?></span></a><?= ask_button($r) ?><div><span class="price"><?= money($r['price']) ?></span><button class="btn plain small" data-add="<?= add_data($r) ?>" aria-label="Add <?= e($r['title']) ?> to my list">Add</button></div></li>
+<li><a href="<?= e(part_url($r)) ?>"><img src="<?= pic($r) ?>" width="800" height="600" alt="" loading="lazy"><b><?= e($r['title']) ?></b><span><?= e(part_no($r)) ?></span></a><?= ask_button($r) ?><div><?= price_tag($r) ?><button class="btn plain small" data-add="<?= add_data($r) ?>" aria-label="Add <?= e($r['title']) ?> to my list">Add</button></div></li>
 <?php } ?>
 </ul>
 <?php }

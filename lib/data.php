@@ -56,7 +56,7 @@ function vehicle_of($desc, $x) {
 }
 /* model lists and base64 text blocks inside the store test file */
 function source_blocks($file) {
-  $s = file_get_contents($file); $o = 0; $seen = [];
+  $s = file_get_contents('compress.zlib://' . $file); /* reads plain and gzip files */ $o = 0; $seen = [];
   $tag = 'data:application/octet-stream';
   while (($a = strpos($s, $tag, $o)) !== false) {
     $b = strpos($s, 'base64,', $a) + 7; $n = strspn($s, 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=', $b); $o = $b + $n;
@@ -69,7 +69,7 @@ function source_blocks($file) {
   }
   return $seen;
 }
-const DB_FILE = 'parts-2.sqlite'; /* raise the number when the tables change, the site then imports again */
+const DB_FILE = 'parts-3.sqlite'; /* raise the number when the tables change, the site then imports again */
 function build_db($src, $out) {
   @set_time_limit(180); @ini_set('memory_limit', '256M');
   $bl = source_blocks($src); if (empty($bl['parts'])) return false;
