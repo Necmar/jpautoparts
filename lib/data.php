@@ -27,12 +27,12 @@ const CATS = [
   'other' => ['Other parts', ''],
 ];
 
-/* departments: name, photo, product groups with examples */
+/* order of the product groups in the menu, sidebar, footer and tiles */
 const DEPTS = [
-  ['Brakes & chassis', 'brakes', ['brakes' => 'Pads, discs, calipers, drums', 'suspension' => 'Struts, shocks, control arms, springs', 'steering' => 'Tie rods, racks, power steering pumps', 'wheel-bearings' => 'Hub assemblies, wheel bearings']],
-  ['Engine & drivetrain', 'engine-cooling', ['engine-cooling' => 'Timing, water pumps, thermostats', 'fuel-system' => 'Fuel pumps, injectors, throttle bodies', 'exhaust' => 'Catalytic converters, manifolds, mufflers', 'filters' => 'Oil, air, cabin and fuel filters', 'drivetrain' => 'CV axles, clutches, transmission parts']],
-  ['Electrical & lighting', 'lighting', ['alternators-starters' => 'Alternators, starters, batteries', 'sensors-ignition' => 'Oxygen sensors, coils, spark plugs', 'lighting' => 'Headlights, tail lights, fog lights, bulbs']],
-  ['Body & climate', 'body-windows', ['body-windows' => 'Window regulators, mirrors, lift supports', 'ac-heating' => 'Compressors, condensers, blower motors', 'other' => 'Everything that fits no other group']],
+  ['Brakes & chassis', ['brakes', 'suspension', 'steering', 'wheel-bearings']],
+  ['Engine & drivetrain', ['engine-cooling', 'fuel-system', 'exhaust', 'filters', 'drivetrain']],
+  ['Electrical & lighting', ['alternators-starters', 'sensors-ignition', 'lighting']],
+  ['Body & climate', ['body-windows', 'ac-heating', 'other']],
 ];
 
 function category_of($desc) {
