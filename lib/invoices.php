@@ -67,6 +67,11 @@ function tell_customer($o) {
   return send_mail($o['email'], $s, $m, EMAIL, $i ? [[invoice_pdf($i), 'application/pdf', "JP-Auto-Parts-$i[no].pdf"]] : []);
 }
 function handle_invoice($path) {
+  /* the same email as the customer gets, but to the admin who is logged in */
+  if ($path === 'admin/invoice' && ($_POST['do'] ?? '') === 'test') {
+    $i = invoice('no', field('no', 20)); $o = $i ? one('SELECT o.*, c.email, c.name FROM orders o JOIN customers c ON c.id=o.cid WHERE o.id=?', [$i['oid']]) : null; if (!$o) go('/admin/invoices');
+    [$s, $m] = status_mail(['status' => 'done'] + $o, $i); go('/admin/invoices?ok=' . (send_mail(me()['email'], "Test: $s", $m, EMAIL, [[invoice_pdf($i), 'application/pdf', "JP-Auto-Parts-$i[no].pdf"]]) ? 'test' : 'notest'));
+  }
   if ($path === 'admin/invoice') {
     $o = one("SELECT o.*, c.email, c.name FROM orders o JOIN customers c ON c.id=o.cid WHERE ref=? AND o.status='done'", [field('ref', 30)]); if (!$o) go('/admin/invoices');
     if ($o['open']) go("/admin/order?ref=$o[ref]"); go("/admin/order?ref=$o[ref]&ok=" . (tell_customer($o) ? 'invoiced' : 'uninvoiced'));
