@@ -49,8 +49,8 @@ function bill_rows($i) {
 /* the forms in the invoice box of an order */
 function handle_payment($o, $i, $do) {
   $back = fn($ok) => go("/admin/order?ref=$o[ref]&ok=$ok#invoice");
-  if ($do === 'paid') { $t = strtotime(field('on', 10) . ' 12:00') ?: 0; if (!$t || $t > time() + 86400 || $t < $i['at'] - 400 * 86400) return 'Not saved. Check the date of the payment.'; $h = field('how', 20); q('UPDATE invoices SET paid=?,how=? WHERE id=?', [$t, in_array($h, PAY_HOW, true) ? $h : '', $i['id']]); $back('paid'); }
-  if ($do === 'unpaid') { q("UPDATE invoices SET paid=0,how='' WHERE id=?", [$i['id']]); $back('unpaid'); }
-  if ($do === 'credit') { $c = make_credit($i); if (is_string($c)) return $c; $back(!empty($_POST['tell']) && tell_credit($o, $c) ? 'credit' : 'creditonly'); }
+  if ($do === 'paid') { $t = strtotime(field('on', 10) . ' 12:00') ?: 0; if (!$t || $t > time() + 86400 || $t < $i['at'] - 400 * 86400) return 'Not saved. Check the date of the payment.'; $h = field('how', 20); q('UPDATE invoices SET paid=?,how=? WHERE id=?', [$t, in_array($h, PAY_HOW, true) ? $h : '', $i['id']]); note($o['id'], "Invoice $i[no] paid" . (in_array($h, PAY_HOW, true) ? ", $h" : '')); $back('paid'); }
+  if ($do === 'unpaid') { q("UPDATE invoices SET paid=0,how='' WHERE id=?", [$i['id']]); note($o['id'], "Invoice $i[no] set back to not paid"); $back('unpaid'); }
+  if ($do === 'credit') { $c = make_credit($i); if (is_string($c)) return $c; note($o['id'], "Credit note $c[no], " . money($c['total']) . ", {$c['data']['why']}"); $back(!empty($_POST['tell']) && tell_credit($o, $c) ? 'credit' : 'creditonly'); }
   return null;
 }
