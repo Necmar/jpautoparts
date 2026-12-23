@@ -40,7 +40,7 @@ function make_invoice($o) {
     if (!one('SELECT id FROM invoices WHERE oid=?', [$o['id']])) { $n = (int) one('SELECT MAX(seq) n FROM invoices WHERE year=?', [$y])['n'] + 1; q('INSERT INTO invoices(no,year,seq,oid,cid,at,sub,taxed,total,data) VALUES(?,?,?,?,?,?,?,?,?,?)', [sprintf('INV-%d-%04d', $y, $n), $y, $n, $o['id'], $o['cid'], $at, $sub, $tax, $sub + $tax, json_encode($d)]); }
     acc()->exec('COMMIT');
   } catch (Throwable $e) { acc()->exec('ROLLBACK'); throw $e; }
-  return invoice('oid', $o['id']);
+  $i = invoice('oid', $o['id']); if ($i['at'] === $at) note($o['id'], "Invoice $i[no] made", is_admin() ? null : 'Website'); return $i;
 }
 /* the PDF, from the file or made again. An invoice without a tax number gets the number as soon as it is filled in. */
 function invoice_pdf($i) {
