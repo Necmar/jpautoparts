@@ -21,9 +21,9 @@ function pic($r) { return img($r['img'] ?? ($r['cat'] === 'other' ? 'engine-cool
 function add_data($r) { return e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])); }
 function wa($t = '') { return 'https://wa.me/' . WHATSAPP . ($t ? '?text=' . rawurlencode($t) : ''); }
 
-function group_links() { $o = []; foreach (DEPTS as $d) foreach ($d[2] as $k => $_) $o[$k] = CATS[$k][0]; return $o; }
+function group_links() { $o = []; foreach (DEPTS as $d) foreach ($d[1] as $k) $o[$k] = CATS[$k][0]; return $o; }
 function icon($n) {
-  $d = ['search' => '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>', 'phone' => '<path d="M5 3h4l2 5-2.5 1.8a12 12 0 0 0 5.700 5.700L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>', 'next' => '<path d="m9 5 7 7-7 7"/>', 'list' => '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'][$n];
+  $d = ['search' => '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>', 'phone' => '<path d="M5 3h4l2 5-2.5 1.8a12 12 0 0 0 5.700 5.700L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>', 'list' => '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'][$n];
   return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 }
 
@@ -56,7 +56,7 @@ function head($title, $desc, $canonical, $schema = null, $image = 'hero-parts') 
 <a class="logo" href="/"><img src="/assets/logo.svg" width="219" height="62" alt="JP Auto Parts, home"></a>
 <nav id="nav" aria-label="Main">
 <details class="mega"><summary<?= $on('/parts') ?>>Parts</summary><div class="panel"><div class="wrap">
-<?php foreach (DEPTS as [$name, , $list]) { echo '<div><b>' . e($name) . '</b><ul>'; foreach ($list as $k => $_) echo '<li><a href="/parts/' . $k . '">' . e(CATS[$k][0]) . '</a></li>'; echo '</ul></div>'; } ?>
+<?php foreach (DEPTS as [$name, $list]) { echo '<div><b>' . e($name) . '</b><ul>'; foreach ($list as $k) echo '<li><a href="/parts/' . $k . '">' . e(CATS[$k][0]) . '</a></li>'; echo '</ul></div>'; } ?>
 <p><a href="/parts">Search all parts and makes</a></p>
 </div></div></details>
 <a href="/trade"<?= $on('/trade') ?>>Trade pricing</a><a href="/contact"<?= $on('/contact') ?>>Contact</a>
@@ -119,13 +119,28 @@ function band($title, $text = '', $crumb = '') { ?>
 <div class="band"><div class="wrap"><?= $crumb ?><h1><?= e($title) ?></h1><?php if ($text) echo '<p>' . e($text) . '</p>'; ?></div></div>
 <?php }
 
-function departments() { $c = sample() ? [] : cat_counts(); ?>
-<div class="depts">
-<?php foreach (DEPTS as [$name, $photo, $list]) { ?>
-<section class="dept"><div class="shot"><img src="<?= img($photo) ?>" width="900" height="800" alt="" loading="lazy"><h3><?= e($name) ?></h3></div>
-<ul><?php foreach ($list as $k => $ex) echo '<li><a href="/parts/' . $k . '" data-shot="' . img($k === 'other' ? 'battery' : $k) . '"><span><b>' . e(CATS[$k][0]) . '</b>' . e($ex) . '</span>' . (isset($c[$k]) ? '<em>' . number_format($c[$k]) . '</em>' : '') . icon('next') . '</a></li>'; ?></ul></section>
-<?php } ?>
-</div>
+/* one line icon per product group, 48 x 48 */
+const GROUP_ICONS = [
+  'brakes' => '<path d="M33 10.500A17 17 0 1 0 33 37.5"/><circle cx="22" cy="24" r="6"/><path d="M33 8h5a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4h-5l-3-6c3-6 3-14 0-20z"/>',
+  'suspension' => '<path d="M15 6h18M24 6v5M15 42h18M24 42v-5M14 15l20-4M14 21l20-6M14 27l20-6M14 33l20-6M14 37l20-4"/>',
+  'steering' => '<circle cx="24" cy="24" r="18"/><circle cx="24" cy="25" r="5"/><path d="M6.5 21C12 19 17 21 19.5 23M41.5 21C36 19 31 21 28.5 23M24 30v12"/>',
+  'wheel-bearings' => '<circle cx="24" cy="24" r="18.5"/><circle cx="24" cy="24" r="7.5"/><circle cx="37.0" cy="24.0" r="2.6"/><circle cx="33.2" cy="33.2" r="2.6"/><circle cx="24.0" cy="37.0" r="2.6"/><circle cx="14.8" cy="33.2" r="2.6"/><circle cx="11.0" cy="24.0" r="2.6"/><circle cx="14.8" cy="14.8" r="2.6"/><circle cx="24.0" cy="11.0" r="2.6"/><circle cx="33.2" cy="14.8" r="2.6"/>',
+  'engine-cooling' => '<path d="M13 16h20l4 5v4h3v-5h4v16h-4v-4h-3v5H19l-5-5H9V21h4zM18 16v-5M28 16v-5M14 11h18M9 27H4M4 21v12"/>',
+  'fuel-system' => '<path d="M9 42V10a4 4 0 0 1 4-4h12a4 4 0 0 1 4 4v32M6 42h26M14 12h10v9H14zM29 25h3a3 3 0 0 1 3 3v6a3.5 3.5 0 0 0 7 0V17l-7-7M42 20h-3a3 3 0 0 1-3-3v-5"/>',
+  'exhaust' => '<path d="M4 20h7M4 27h7M37 21h7M37 28h7"/><rect x="11" y="14" width="26" height="20" rx="8"/><path d="M19 19v10M24 19v10M29 19v10"/>',
+  'filters' => '<ellipse cx="24" cy="11" rx="14" ry="5"/><path d="M10 11v26c0 2.8 6.3 5 14 5s14-2.2 14-5V11M17 20v16M24 21v16M31 20v16"/>',
+  'drivetrain' => '<path d="M37.6 20.7L42.8 21.2L42.8 26.8L37.6 27.3L36.0 31.3L39.3 35.3L35.3 39.3L31.3 36.0L27.3 37.6L26.8 42.8L21.2 42.8L20.7 37.6L16.7 36.0L12.7 39.3L8.7 35.3L12.0 31.3L10.4 27.3L5.2 26.8L5.2 21.2L10.4 20.7L12.0 16.7L8.7 12.7L12.7 8.7L16.7 12.0L20.7 10.4L21.2 5.2L26.8 5.2L27.3 10.4L31.3 12.0L35.3 8.7L39.3 12.7L36.0 16.7z"/><circle cx="24" cy="24" r="6"/>',
+  'alternators-starters' => '<circle cx="24" cy="24" r="18"/><path d="M26 12l-9 14h7l-2 10 9-14h-7z"/>',
+  'sensors-ignition' => '<path d="M21 5h6v6h-6zM20 11h8l1 9H19zM16 20h16v7H16zM19 27h10v10H19zM19 32h10M24 37v3M19 43h9v-4"/>',
+  'lighting' => '<path d="M27 9h-4C13 9 8 16 8 24s5 15 15 15h4c3-9 3-21 0-30zM35 13l8-2M36 21h8M36 28h8M35 35l8 2"/>',
+  'body-windows' => '<path d="M7 23L21 8h18a2 2 0 0 1 2 2v28a2 2 0 0 1-2 2H11a4 4 0 0 1-4-4zM7 23h34M15 23l9-10h12v10M31 29h5"/>',
+  'ac-heating' => '<path d="M24 24V6M19 9l5 5 5-5" transform="rotate(0 24 24)"/><path d="M24 24V6M19 9l5 5 5-5" transform="rotate(60 24 24)"/><path d="M24 24V6M19 9l5 5 5-5" transform="rotate(120 24 24)"/><path d="M24 24V6M19 9l5 5 5-5" transform="rotate(180 24 24)"/><path d="M24 24V6M19 9l5 5 5-5" transform="rotate(240 24 24)"/><path d="M24 24V6M19 9l5 5 5-5" transform="rotate(300 24 24)"/>',
+  'other' => '<path d="M24 5l17 9v20l-17 9-17-9V14zM7 14l17 9 17-9M24 23v20M15.5 9.500l17 9"/>',
+];
+function group_tiles() { ?>
+<ul class="tiles">
+<?php foreach (group_links() as $k => $n) echo '<li><a href="/parts/' . $k . '"><svg viewBox="0 0 48 48" aria-hidden="true">' . GROUP_ICONS[$k] . '</svg>' . e($n) . '</a></li>'; ?>
+</ul>
 <?php }
 
 function lookup() { ?>
