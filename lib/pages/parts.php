@@ -15,7 +15,7 @@ if ($year && $model && !sample()) {
   array_push($a, $year, $year);
 }
 $total = $count($w, $a); $last = max(1, (int) ceil($total / $per)); $pg = min($pg, $last);
-$order = ['price' => 'price', 'price-high' => 'price DESC'][$sort] ?? ($q || $model ? 'yf IS NULL, cat, descr' : 'descr');
+$order = ['price' => 'price', 'price-high' => 'price DESC'][$sort] ?? ($q || $model ? 'yf IS NULL, cat, title' : 'title');
 $list = rows('SELECT * FROM parts' . ($w ? ' WHERE ' . implode(' AND ', $w) : '') . " ORDER BY $order, id LIMIT $per OFFSET " . ($pg - 1) * $per, $a);
 $keep = ['q' => $q, 'year' => $year, 'make' => $make, 'model' => $model, 'engine' => $engine, 'any' => $any ? '1' : '', 'sort' => $sort];
 $self = $cat ? "/parts/$cat" : '/parts'; $name = $cat ? CATS[$cat][0] : 'Parts';
