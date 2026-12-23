@@ -19,11 +19,7 @@ head('My parts list | JP Auto Parts', 'Send your parts list to JP Auto Parts in 
 <label for="r-car">Vehicle or VIN <small>optional</small></label><input id="r-car" name="car" maxlength="140" placeholder="2015 Honda Civic">
 <label for="r-get">How do you want to get it?</label><select id="r-get" name="get"><option>Pick up at the shop</option><option>Deliver it, within two days</option></select>
 <?php $a = (json_decode($m['ship'] ?? '', true) ?: []) + ['street' => '', 'city' => '', 'prov' => $m['prov'] ?? 'ON', 'postal' => '']; ?>
-<fieldset id="ship" hidden data-fee="<?= e(json_encode(delivery_settings())) ?>"<?= hidden() ? ' data-hidden' : '' ?>><legend>Delivery address</legend>
-<label for="r-st">Street and number</label><input id="r-st" name="street" autocomplete="street-address" maxlength="100" value="<?= e($a['street']) ?>">
-<label for="r-ci">City</label><input id="r-ci" name="city" autocomplete="address-level2" maxlength="60" value="<?= e($a['city']) ?>">
-<div class="two"><div><label for="r-pr">Province</label><select id="r-pr" name="prov"><?php foreach (PROVINCES as $k => $x) echo "<option value=\"$k\"" . ($k === $a['prov'] ? ' selected' : '') . ">$x[0]</option>"; ?></select></div><div><label for="r-pc">Postal code</label><input id="r-pc" name="postal" autocomplete="postal-code" autocapitalize="characters" maxlength="7" placeholder="M3J 2C3" value="<?= e($a['postal']) ?>"></div></div>
-<p id="fee" role="status"></p></fieldset>
+<?php ship_fields($a); ?>
 <label for="r-note">Anything else? <small>optional</small></label><textarea id="r-note" name="note" rows="3" maxlength="2000" placeholder="Left or right side, best time to deliver"></textarea>
 <p class="err" role="alert"></p>
 <button class="btn">Place order</button>
