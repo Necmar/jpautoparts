@@ -160,18 +160,59 @@
     const l = list(); JSON.parse(e.target.dataset.again).forEach(p => { const h = l.find(x => x.b === p.b && x.n === p.n); h ? h.q = Math.min(999, h.q + p.q) : l.push(p); });
     save(l); location.href = '/request';
   });
-  $('[data-fill]')?.addEventListener('click', () => { const v = $('#all').value; $$('[data-pct]').forEach(x => x.value = v); });
-  $('#pricelist')?.addEventListener('submit', async e => {
-    e.preventDefault(); const f = e.target, file = f.elements.file.files[0], out = $('.err', f), b = $('.btn', f); if (!file) { out.textContent = 'Choose a file first.'; return; }
+  /* admin: price levels, discounts and margins. per_hundred() in lib/pricing.php does the same. */
+  const num = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? null : Math.min(100, Math.max(0, n)); };
+  const usd = n => (n < -.004 ? '-' : '') + '$' + Math.abs(n).toLocaleString('en-CA', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const hundred = (ask, cost, min) => { const f = min == null || ask <= 0 ? 0 : Math.min(100, cost / (1 - min / 100)), held = 100 - ask < f - .001, pay = held ? f : 100 - ask; return { pay, held, profit: pay - cost, margin: pay > 0 ? Math.round((pay - cost) / pay * 100) : null }; };
+  const tag = (n, x) => { const loss = x.profit < -.004; n.className = 'm' + (loss ? ' mg loss' : x.held ? ' mg' : ''); n.textContent = x.margin == null ? 'Loss' : `${x.margin}%${loss ? ' loss' : x.held ? ' min' : ''}`; };
+  const disc = $('#disc');
+  if (disc) {
+    const level = $('#c-l'), all = JSON.parse(level.dataset.levels);
+    const calc = () => {
+      let own = 0, held = 0, loss = 0; const name = level.value === '0' ? '' : level.selectedOptions[0].textContent;
+      $$('tbody tr', disc).forEach(r => {
+        const i = $('input', r), base = all[level.value]?.[r.dataset.k] ?? 0, v = num(i.value), min = r.dataset.min === '' ? null : +r.dataset.min, x = hundred(v ?? base, +r.dataset.cost, min), back = $('.link', r);
+        i.placeholder = base; back.hidden = v == null; back.textContent = `Back to ${base}%`; if (v != null) own++; if (x.held) held++; if (x.profit < -.004) loss++;
+        $('.p', r).textContent = usd(x.pay); $('.w', r).textContent = usd(x.profit); tag($('.m', r), x);
+      });
+      $('#sum').textContent = (own ? `${own} ${own === 1 ? 'group has its' : 'groups have their'} own discount${name ? `, the rest follows ${name}` : ''}.` : name ? `All groups follow ${name}.` : 'No discounts yet. Choose a level or fill in a discount.')
+        + (held ? ` ${held} ${held === 1 ? 'group stops' : 'groups stop'} at your minimum margin.` : '') + (loss ? ` You lose money on ${loss} ${loss === 1 ? 'group' : 'groups'}.` : '');
+    };
+    disc.addEventListener('input', calc); level.addEventListener('change', calc);
+    disc.addEventListener('click', e => { const b = e.target.closest('.link'); if (!b) return; const i = $('input', b.closest('tr')); i.value = ''; calc(); i.focus(); }); calc();
+  }
+  const lev = $('#lev');
+  if (lev) {
+    const calc = () => $$('tbody tr', lev).forEach(r => { const m = num($('[data-min]', r).value); $$('[data-lev]', r).forEach(i => { const x = hundred(num(i.value) ?? 0, +r.dataset.cost, m), o = i.closest('td').querySelector('.keep'), loss = x.profit < -.004; o.className = 'keep' + (loss ? ' mg loss' : x.held ? ' mg' : ''); o.textContent = x.held ? `stops at ${x.margin}%` : loss ? 'loss' : `leaves ${x.margin}%`; }); });
+    lev.addEventListener('input', calc); calc();
+  }
+  const chk = $('#chk');
+  if (chk) {
+    const d = JSON.parse(chk.dataset.v), s = $('#ck-d'), c = n => usd(n / 100), bar = (k, from, len) => { const b = $(`[data-bar=${k}]`); b.style.left = `${Math.min(100, from / d.list * 100)}%`; b.style.width = `${Math.max(0, Math.min(100 - from / d.list * 100, len / d.list * 100))}%`; };
+    let ask = d.ask;
+    const calc = () => {
+      const raw = Math.round(d.list * (100 - ask) / 100), held = ask > 0 && raw < d.floor, pay = ask > 0 ? Math.max(raw, d.floor) : d.list, win = pay - d.cost, m = pay ? Math.round(win / pay * 100) : null, given = Math.round((1 - pay / d.list) * 1000) / 10;
+      $('#ck-o').textContent = `${ask}%`;
+      $('#ck-h').textContent = win < 0 ? `The customer pays ${c(pay)}. You lose ${c(-win)}.` : `The customer pays ${c(pay)}. You keep ${c(win)}, a margin of ${m}%.`;
+      const t = { list: d.list, disc: pay - d.list, pay, cost: d.cost, win }; Object.keys(t).forEach(k => $(`[data-n=${k}]`).textContent = c(t[k]));
+      bar('list', 0, d.list); bar('disc', pay, d.list - pay); bar('pay', 0, pay); bar('cost', 0, d.cost); bar('win', win < 0 ? pay : d.cost, Math.abs(win)); $('[data-bar=win]').classList.toggle('loss', win < 0);
+      $('#ck-w').textContent = ask === d.ask ? d.why : `You are trying a discount of ${ask}%.`;
+      $('#ck-r').textContent = d.min == null ? 'There is no minimum margin for this group, so nothing stops the price.' : d.floor >= d.list ? `Even the list price leaves no more than your minimum margin of ${d.min}%, so this part gets no discount.` : held ? `That is too much. The price stops at ${c(d.floor)} to keep your minimum margin of ${d.min}%. The customer gets ${given}%.` : `Your minimum margin is ${d.min}%. The lowest price with a discount is ${c(d.floor)}.`;
+      $('#ck-m').textContent = win > 0 && d.cost ? `A margin of ${m}% is the same as ${Math.round(win / d.cost * 100)}% on top of cost.` : '';
+    };
+    s.addEventListener('input', () => { ask = +s.value; calc(); }); calc();
+  }
+  $$('[data-upload]').forEach(f => f.addEventListener('submit', async e => {
+    e.preventDefault(); const file = f.elements.file.files[0], out = $('.err', f), b = $('.btn', f); if (!file) { out.textContent = 'Choose a file first.'; return; }
     b.disabled = true; const step = 900000;
     try {
       for (let at = 0; at < file.size; at += step) {
-        out.textContent = at + step < file.size ? `Uploading, ${Math.round(at / file.size * 100)}%` : 'Reading the price list. This can take a minute.';
-        const a = await (await fetch(`/admin/upload?at=${at}&total=${file.size}`, { method: 'POST', headers: { 'X-CSRF': f.elements.csrf.value, 'Content-Type': 'application/octet-stream' }, body: file.slice(at, at + step) })).json();
-        if (!a.ok) throw a.error; if (a.done) { location.href = '/admin/prices?ok=prices'; return; }
+        out.textContent = at + step < file.size ? `Uploading, ${Math.round(at / file.size * 100)}%` : 'Reading the file. This can take a minute.';
+        const a = await (await fetch(`/admin/upload?kind=${f.dataset.upload}&at=${at}&total=${file.size}`, { method: 'POST', headers: { 'X-CSRF': f.elements.csrf.value, 'Content-Type': 'application/octet-stream' }, body: file.slice(at, at + step) })).json();
+        if (!a.ok) throw a.error; if (a.done) { location.href = `/admin/prices?ok=${f.dataset.upload}`; return; }
       }
     } catch (x) { out.textContent = typeof x === 'string' ? x : 'The upload was interrupted. Try again.'; b.disabled = false; }
-  });
+  }));
 
   const box = $('#lines'); if (!box) return;
   const total = l => l.reduce((t, x) => t + (x.p || 0) * x.q, 0);
