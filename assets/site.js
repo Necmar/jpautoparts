@@ -40,12 +40,6 @@
   if (matchMedia('(max-width:980px)').matches) $('aside details')?.removeAttribute('open');
   $('#sort')?.addEventListener('change', e => e.target.form.submit());
 
-  $$('.dept').forEach(d => {
-    const i = $('.shot img', d), first = i.src;
-    d.addEventListener('mouseover', e => { const a = e.target.closest('[data-shot]'); if (a) i.src = a.dataset.shot; });
-    d.addEventListener('mouseleave', () => i.src = first);
-  });
-
   let timer;
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-add]'); if (!b) return;
