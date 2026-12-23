@@ -77,7 +77,7 @@ function foot() { ?>
 <footer><div class="wrap">
 <div class="who"><img src="/assets/emblem.svg" width="110" height="130" alt="" loading="lazy"><div><h2>JP Auto Parts</h2><p>Wholesale auto parts for garages, body shops, dealers and fleets in Toronto.</p></div></div>
 <div class="wide"><h2>Parts</h2><ul class="two"><?php foreach (group_links() as $k => $n) echo '<li><a href="/parts/' . $k . '">' . e($n) . '</a></li>'; ?></ul></div>
-<div><h2>Buying from us</h2><ul><li><a href="/parts">Find a part</a></li><li><a href="/trade">Trade pricing</a></li><li><a href="/request">My list</a></li><li><a href="/login">Business log in</a></li><li><a href="/contact">Contact</a></li></ul></div>
+<div><h2>Buying from us</h2><ul><li><a href="/parts">Find a part</a></li><li><a href="/trade">Trade pricing</a></li><li><a href="/login">Business log in</a></li><?php if (rules_public()) foreach (RULES as $k => $n) echo "<li><a href=\"/$k\">$n</a></li>"; ?><li><a href="/contact">Contact</a></li></ul></div>
 <div><h2>Sales desk</h2><ul><li><a href="tel:+14163985555"><?= PHONE ?></a></li><li><a href="<?= wa() ?>" target="_blank" rel="noopener">WhatsApp <span class="nb">289-637-4422</span></a></li><li><a href="mailto:<?= EMAIL ?>"><?= EMAIL ?></a></li><li>Fax 416-398-5556</li></ul></div>
 <div><h2>Visit us</h2><address>4471 Chesswood Drive<br>Toronto, ON M3J 2C3</address><p><a href="https://www.google.com/maps/search/?api=1&amp;query=4471+Chesswood+Drive+Toronto+ON+M3J+2C3" target="_blank" rel="noopener">Get directions</a></p>
 <?php if (hours()) { echo '<dl>'; foreach (hours() as $d => $t) echo "<div><dt>$d</dt><dd>$t</dd></div>"; echo '</dl>'; } ?></div>
@@ -156,7 +156,7 @@ function order_table($lines, $o) { ?>
 <table class="tab"><thead><tr><th>Part</th><th class="r">Quantity</th><th class="r">Price</th><th class="r">Total</th></tr></thead><tbody>
 <?php foreach ($lines as $x) echo '<tr><td class="lead">' . e($x['d']) . '<small>' . e(trim(($x['b'] === 'Sample' ? '' : $x['b']) . ' ' . $x['n'])) . '</small></td><td class="r" data-l="Quantity">' . (int) $x['q'] . '</td><td class="r" data-l="Price">' . ($x['p'] === null ? 'On request' : money($x['p'])) . '</td><td class="r" data-l="Total">' . ($x['p'] === null ? '' : money($x['p'] * $x['q'])) . '</td></tr>'; ?>
 </tbody></table>
-<p class="sum"><span>Total before tax<?= $o['open'] ? ', without the parts on request' : '' ?></span><span><?= money($o['total']) ?></span></p>
+<?php foreach (order_totals($o) as $k => $v) echo '<p class="sum' . (str_starts_with($k, 'Total') ? '' : ' part') . '"><span>' . e($k) . '</span><span>' . e($v) . '</span></p>'; ?>
 <?php }
 
 /* $id keeps the field ids apart: q on the homepage, a in the dialog */
