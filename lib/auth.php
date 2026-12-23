@@ -15,6 +15,7 @@ function acc() {
       CREATE TABLE IF NOT EXISTS tokens(hash TEXT PRIMARY KEY, cid INT, expires INT);
       CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, ref TEXT UNIQUE, cid INT, at INT, status TEXT DEFAULT 'new', po TEXT, delivery TEXT, car TEXT, note TEXT, total INT, open INT, lines TEXT);
       CREATE INDEX IF NOT EXISTS o ON orders(cid,at);");
+    if (!$db->query('PRAGMA user_version')->fetchColumn()) $db->exec('ALTER TABLE sessions ADD COLUMN view INT DEFAULT 0; PRAGMA user_version=1;');
     @chmod("$dir/accounts.sqlite", 0600);
   } catch (Throwable $e) { error_log('JP accounts: ' . $e->getMessage()); $db = null; }
   return $db;
@@ -27,7 +28,7 @@ function cookie_name() { return str_starts_with(base(), 'https') ? '__Host-jp' :
 function me() {
   static $me = false; if ($me !== false) return $me;
   $c = $_COOKIE[cookie_name()] ?? ''; if (!is_string($c) || strlen($c) !== 64) return $me = null;
-  $me = one("SELECT c.*, s.csrf, s.expires FROM sessions s JOIN customers c ON c.id=s.cid WHERE s.hash=? AND s.expires>? AND c.status='active'", [hash('sha256', $c), time()]);
+  $me = one("SELECT c.*, s.csrf, s.expires, s.view FROM sessions s JOIN customers c ON c.id=s.cid WHERE s.hash=? AND s.expires>? AND c.status='active'", [hash('sha256', $c), time()]);
   if ($me && $me['expires'] < time() + (SESSION_DAYS - 1) * 86400) {
     q('UPDATE sessions SET expires=? WHERE hash=?', [time() + SESSION_DAYS * 86400, hash('sha256', $c)]); q('UPDATE customers SET seen=? WHERE id=?', [time(), $me['id']]); set_session($c, time() + SESSION_DAYS * 86400);
   }
@@ -36,15 +37,18 @@ function me() {
 function set_session($v, $until) { setcookie(cookie_name(), $v, ['expires' => $until, 'path' => '/', 'secure' => str_starts_with(base(), 'https'), 'httponly' => true, 'samesite' => 'Lax']); }
 function start_session($cid) {
   $v = bin2hex(random_bytes(32)); q('DELETE FROM sessions WHERE expires<?', [time()]);
-  q('INSERT INTO sessions VALUES(?,?,?,?)', [hash('sha256', $v), $cid, bin2hex(random_bytes(16)), time() + SESSION_DAYS * 86400]); q('UPDATE customers SET seen=? WHERE id=?', [time(), $cid]);
+  q('INSERT INTO sessions(hash,cid,csrf,expires) VALUES(?,?,?,?)', [hash('sha256', $v), $cid, bin2hex(random_bytes(16)), time() + SESSION_DAYS * 86400]); q('UPDATE customers SET seen=? WHERE id=?', [time(), $cid]);
   set_session($v, time() + SESSION_DAYS * 86400);
 }
 function is_admin() { return (me()['role'] ?? '') === 'admin'; }
 function buyer() { $m = me(); return $m && $m['role'] === 'customer' ? $m : null; }
 
+/* the customer whose prices an admin is looking at */
+function viewing() { static $v = false; if ($v === false) $v = is_admin() && me()['view'] ? one("SELECT * FROM customers WHERE id=? AND role='customer'", [me()['view']]) : null; return $v; }
+
 /* discounts */
 function discounts($cid) { return array_map('floatval', array_column(q('SELECT cat,pct FROM discounts WHERE cid=? AND pct>0', [$cid])->fetchAll(), 'pct', 'cat')); }
-function my_discounts() { static $d; return $d ??= buyer() ? discounts(buyer()['id']) : []; }
+function my_discounts() { static $d; return $d ??= ($c = buyer() ?? viewing()) ? discounts($c['id']) : []; }
 function net($r) { return (int) round($r['price'] * (100 - (my_discounts()[$r['cat']] ?? 0)) / 100); }
 function pct($n) { return rtrim(rtrim(number_format($n, 2), '0'), '.') . '%'; }
 function price_tag($r) { $n = net($r); return '<span class="price">' . money($n) . ($n < $r['price'] ? '<small>List ' . money($r['price']) . '</small>' : '') . '</span>'; }
@@ -143,10 +147,10 @@ function handle_admin($path) {
   if (!is_admin() || !csrf_ok()) { http_response_code(403); exit('Log in again.'); }
   if ($path === 'admin/customer') {
     $id = (int) ($_POST['id'] ?? 0); $c = $id ? one("SELECT * FROM customers WHERE id=? AND role='customer'", [$id]) : null; if ($id && !$c) go('/admin/customers');
-    $email = strtolower(field('email', 120)); if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return 'Check the email address.';
-    if (one('SELECT id FROM customers WHERE email=? AND id<>?', [$email, $id])) return 'There is already an account with this email address.';
-    if (field('business', 80) === '') return 'Fill in the business name.';
-    $p = []; foreach (CATS as $k => $_) { $x = str_replace(',', '.', trim((string) ($_POST['d'][$k] ?? ''))); if ($x === '') $x = 0; if (!is_numeric($x) || $x < 0 || $x > 90) return 'Discounts are numbers from 0 to 90. Check ' . CATS[$k][0] . '.'; $p[$k] = round((float) $x, 2); }
+    $email = strtolower(field('email', 120)); if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return 'Not saved. Check the email address.';
+    if (one('SELECT id FROM customers WHERE email=? AND id<>?', [$email, $id])) return 'Not saved. There is already an account with this email address.';
+    if (field('business', 80) === '') return 'Not saved. Fill in the business name.';
+    $p = []; foreach (CATS as $k => $_) { $x = str_replace(',', '.', trim((string) ($_POST['d'][$k] ?? ''))); if ($x === '') $x = 0; if (!is_numeric($x) || $x < 0 || $x > 100) return 'Not saved. A discount is a number from 0 to 100. Check ' . CATS[$k][0] . '.'; $p[$k] = round((float) $x, 2); }
     $s = in_array($_POST['status'] ?? '', ['new', 'active', 'blocked'], true) ? $_POST['status'] : 'new'; $link = ($_POST['do'] ?? '') === 'link'; if ($link) $s = 'active';
     $v = [$email, field('business', 80), field('name', 80), field('phone', 30), $s, field('note', 1000, true)];
     acc()->beginTransaction();
@@ -155,6 +159,11 @@ function handle_admin($path) {
     if ($s !== 'active' || ($c && $c['email'] !== $email)) { q('DELETE FROM sessions WHERE cid=?', [$id]); q('DELETE FROM tokens WHERE cid=?', [$id]); }
     acc()->commit();
     go("/admin/customer?id=$id&ok=" . ($link ? (mail_link(one('SELECT * FROM customers WHERE id=?', [$id]), true) ? 'sent' : 'unsent') : 'saved'));
+  }
+  if ($path === 'admin/view') {
+    $c = one("SELECT id FROM customers WHERE id=? AND role='customer'", [(int) ($_POST['id'] ?? 0)]);
+    q('UPDATE sessions SET view=? WHERE hash=?', [$c['id'] ?? 0, hash('sha256', $_COOKIE[cookie_name()])]);
+    go($c ? '/parts' : (me()['view'] ? '/admin/customer?id=' . (int) me()['view'] : '/admin'));
   }
   if ($path === 'admin/order') {
     $o = one('SELECT o.*, c.email, c.name FROM orders o JOIN customers c ON c.id=o.cid WHERE ref=?', [field('ref', 30)]); $s = field('status', 20); if (!$o || !isset(STATUSES[$s])) go('/admin');

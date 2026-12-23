@@ -51,6 +51,7 @@ function head($title, $desc, $canonical, $schema = null, $image = 'hero-parts') 
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <?php if (demo()) echo '<p class="demo">Preview. ' . (sample() ? 'Products, prices and opening hours' : 'Opening hours') . ' are examples.</p>'; ?>
+<?php if ($vc = viewing()) echo '<form class="viewing" method="post" action="/admin/view">' . csrf() . '<span>You see the prices of <b>' . e($vc['business']) . '</b></span><button class="link">Stop</button></form>'; ?>
 <?php $at = '/' . explode('/', trim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '', '/'))[0]; $on = fn($p) => $at === $p || ($p === '/parts' && $at === '/part') ? ' aria-current="page"' : ''; ?>
 <header class="top"><div class="wrap">
 <a class="logo" href="/"><img src="/assets/logo.svg" width="219" height="62" alt="JP Auto Parts, home"></a>

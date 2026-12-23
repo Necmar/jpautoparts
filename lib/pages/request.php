@@ -22,6 +22,8 @@ head('My parts list | JP Auto Parts', 'Send your parts list to JP Auto Parts in 
 <button class="btn">Place order</button>
 <p>You get a confirmation by email and can follow the order in <a href="/account">your account</a>.</p>
 </form>
+<?php } elseif (is_admin()) { ?>
+<div class="buy"><h2>You are logged in as admin</h2><p>Only customers can place an order here. <?= viewing() ? 'The prices on this list are those of ' . e(viewing()['business']) . '.' : 'To see the prices of a customer, open that customer and choose “View the website with these prices”.' ?></p><a class="btn plain" href="/admin/customers">Customers</a></div>
 <?php } else { ?>
 <form class="buy" id="send" data-send action="/send" method="post" novalidate>
 <h2>Send it to the sales desk</h2>
