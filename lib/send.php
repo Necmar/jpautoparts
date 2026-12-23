@@ -31,17 +31,6 @@ function allowed($who, $max, $seconds) {
   $db->prepare('INSERT INTO hits VALUES(?,?)')->execute([time(), $h]);
   return true;
 }
-function send_mail($to, $subject, $text, $reply = '', $file = null) {
-  $host = preg_replace('/^www\./', '', strtok(host(), ':')); $from = "noreply@$host";
-  $h = ['From: JP Auto Parts <' . $from . '>', 'MIME-Version: 1.0', 'Date: ' . date('r'), 'Message-ID: <' . bin2hex(random_bytes(12)) . "@$host>"];
-  if ($reply) $h[] = "Reply-To: $reply";
-  $body = quoted_printable_encode(str_replace("\n", "\r\n", $text)); $plain = "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: quoted-printable";
-  if ($file) {
-    $b = 'jp' . bin2hex(random_bytes(10)); $h[] = "Content-Type: multipart/mixed; boundary=\"$b\"";
-    $body = "--$b\r\n$plain\r\n\r\n$body\r\n--$b\r\nContent-Type: $file[1]; name=\"$file[2]\"\r\nContent-Transfer-Encoding: base64\r\nContent-Disposition: attachment; filename=\"$file[2]\"\r\n\r\n" . chunk_split(base64_encode($file[0])) . "--$b--\r\n";
-  } else array_push($h, ...explode("\r\n", $plain));
-  return @mail($to, mb_encode_mimeheader($subject, 'UTF-8', 'B', "\r\n"), $body, implode("\r\n", $h), "-f$from");
-}
 /* [bytes, type, name], null without a photo, a string when it is refused */
 function photo() {
   $f = $_FILES['photo'] ?? null;
@@ -59,8 +48,8 @@ function request_items() {
     $n = trim(preg_replace('/[^\w .\/+&-]/u', '', mb_substr($x['n'], 0, 40))); $b = is_string($x['b'] ?? null) ? mb_substr($x['b'], 0, 20) : ''; $q = max(1, min(999, (int) ($x['q'] ?? 1)));
     if ($n === '') continue;
     $r = $b !== '' ? rows('SELECT * FROM parts WHERE brand=? AND pn=?', [$b, $n])[0] ?? null : null;
-    if ($r) { $out[] = "$q x $r[brand] $r[pn]\n    $r[title]\n    " . money($r['price']) . ' each' . ($r['title'] !== $r['descr'] && !sample() ? "\n    Price list: $r[descr]" : ''); $sum += $q * $r['price']; }
-    else { $out[] = "$q x $n\n    Not found in the price list, please check"; $open = true; }
+    if ($r) { $out[] = ['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['title'], 'q' => $q, 'l' => (int) $r['price'], 'p' => (int) $r['price'], 's' => $r['title'] !== $r['descr'] && !sample() ? "Price list: $r[descr]" : '']; $sum += $q * $r['price']; }
+    else { $out[] = ['b' => '', 'n' => $n, 'd' => 'Not found in the price list, please check', 'q' => $q, 'l' => null, 'p' => null]; $open = true; }
   }
   return [$out, $sum, $open];
 }
@@ -86,17 +75,17 @@ function handle_request() {
 
   if ($items && !$open && $kind === 'Price request') $v['part'] = '';
   $ref = 'JP-' . date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 4));
-  $t = "$kind $ref\n\n";
-  foreach (['name' => 'Name', 'biz' => 'Business', 'type' => 'Type', 'phone' => 'Phone', 'email' => 'Email', 'car' => 'Vehicle or VIN', 'part' => 'Part', 'get' => 'Delivery'] as $k => $l) if ($v[$k] !== '') $t .= "$l: $v[$k]\n";
-  if ($v['note'] !== '') $t .= "\n" . ($kind === 'Trade pricing request' ? 'Buys most' : 'Message') . ":\n$v[note]\n";
-  if ($items) $t .= "\nParts:\n" . implode("\n", $items) . "\n\nTotal before tax: " . money($sum) . ($open ? ', without the parts to check' : '') . "\n";
-  if ($photo) $t .= "\nPhoto attached.\n";
+  $facts = ['Reference' => $ref]; foreach (['name' => 'Name', 'biz' => 'Business', 'type' => 'Type', 'phone' => 'Phone', 'email' => 'Email', 'car' => 'Vehicle or VIN', 'part' => 'Part', 'get' => 'Delivery'] as $k => $l) $facts[$l] = $v[$k];
+  $m = [['facts', $facts]];
+  if ($v['note'] !== '') $m[] = ['quote', $kind === 'Trade pricing request' ? 'Buys most' : 'Message', $v['note']];
+  if ($items) $m[] = ['parts', $items, totals($sum, $open)];
+  if ($photo) $m[] = ['p', 'There is a photo with this email.'];
   if ($kind === 'Trade pricing request' && acc()) {
     $c = one('SELECT * FROM customers WHERE email=?', [$v['email']]);
     if (!$c) { q('INSERT INTO customers(email,business,name,phone,note,created) VALUES(?,?,?,?,?,?)', [strtolower($v['email']), $v['biz'], $v['name'], $v['phone'], trim("$v[type]\n$v[note]"), time()]); $c = ['id' => acc()->lastInsertId(), 'role' => 'customer']; }
-    if ($c['role'] === 'customer') $t .= "\nSet discounts and send the login link: " . base() . "/admin/customer?id=$c[id]\n";
+    if ($c['role'] === 'customer') $m[] = ['button', 'Set discounts and send the login link', base() . "/admin/customer?id=$c[id]"];
   }
-  $t .= "\nSent from " . base() . ' on ' . date('Y-m-d H:i') . ' (' . date_default_timezone_get() . ")\n";
+  $mail = letter($kind, $m); $t = $mail['text'];
 
   $saved = false;
   if ($db = leads()) try {
@@ -104,13 +93,13 @@ function handle_request() {
     $saved = $db->prepare('INSERT INTO requests(at,ref,kind,name,business,phone,email,body,mailed) VALUES(?,?,?,?,?,?,?,?,0)')->execute([time(), $ref, $kind, $v['name'], $v['biz'], $v['phone'], $v['email'], $t]);
   } catch (Throwable $e) { error_log('JP requests: ' . $e->getMessage()); }
   $who = $v['biz'] ?: ($v['name'] ?: $v['phone']);
-  $mailed = send_mail(LEAD_TO, "$kind $ref, $who", $t, $v['email'], $photo);
+  $mailed = send_mail(LEAD_TO, "$kind $ref, $who", $mail, $v['email'], $photo ? [$photo] : []);
   if ($mailed && $saved) $db->prepare('UPDATE requests SET mailed=1 WHERE ref=?')->execute([$ref]);
   if (!$mailed) { error_log("JP requests: mail for $ref was not accepted"); return $fail('Your request could not be sent. Call us at ' . PHONE . ' or send it by WhatsApp.', '', 500); }
 
   /* the confirmation holds no text typed by the visitor, so nobody can use it to mail others */
   $conf = $v['email'] !== '' && $db && allowed('mail ' . strtolower($v['email']), 3, 86400)
-    && send_mail($v['email'], "We received your request $ref", "Hello,\n\nWe received your request at JP Auto Parts. Your reference is $ref.\n\nThe sales desk checks price, availability and fit, and then contacts you by phone or email. This is not an order yet and nothing is charged.\n\nQuestions? Call " . PHONE . " and mention your reference.\n\nJP Auto Parts\n4471 Chesswood Drive, Toronto, ON M3J 2C3\n" . base() . "\n\nDid you not send this request? Then you can ignore this email.\n", EMAIL);
+    && send_mail($v['email'], "We received your request $ref", letter('We received your request', [['p', 'Hello,'], ['p', 'The sales desk checks price, availability and fit, and then contacts you by phone or email. This is not an order yet and nothing is charged.'], ['facts', ['Your reference' => $ref]], ['p', 'Did you not send this request? Then you can ignore this email.']]), EMAIL);
   return [200, ['ok' => true, 'ref' => $ref, 'mail' => (bool) $conf]];
 }
 
@@ -120,6 +109,6 @@ function match_numbers() {
   foreach (array_slice(is_array($in) ? $in : [], 0, 200) as $x) if (is_string($x['n'] ?? null)) $want[] = preg_replace('/[^A-Z0-9]/', '', strtoupper(mb_substr($x['n'], 0, 40)));
   $hit = []; $keys = array_values(array_unique(array_filter($want, fn($k) => strlen($k) > 2)));
   if ($keys) foreach (rows("SELECT brand,pn,title,price,cat, UPPER(REPLACE(REPLACE(REPLACE(REPLACE(pn,'-',''),' ',''),'.',''),'/','')) k FROM parts WHERE k IN (" . implode(',', array_fill(0, count($keys), '?')) . ') ORDER BY price', $keys) as $r)
-    if (count($hit[$r['k']] ?? []) < 6) $hit[$r['k']][] = ['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['title'], 'p' => net($r)];
+    if (count($hit[$r['k']] ?? []) < 6) $hit[$r['k']][] = ['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['title'], 'p' => shown($r)];
   return array_map(fn($k) => $hit[$k] ?? [], $want);
 }
