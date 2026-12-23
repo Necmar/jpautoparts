@@ -18,7 +18,7 @@ function img($n) { static $u = []; return $u[$n] ??= asset("img/$n.webp"); }
 /* example hours: only shown on the demo site. Fill in the real ones and drop the demo() check. */
 function hours() { return demo() ? ['Mon to Fri' => '8:00 to 18:00', 'Saturday' => '9:00 to 14:00', 'Sunday' => 'closed'] : []; }
 function pic($r) { return img($r['img'] ?? ($r['cat'] === 'other' ? 'engine-cooling' : $r['cat'])); }
-function add_data($r) { return e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['title'], 'p' => net($r)])); }
+function add_data($r) { return e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['title'], 'p' => shown($r)])); }
 function wa($t = '') { return 'https://wa.me/' . WHATSAPP . ($t ? '?text=' . rawurlencode($t) : ''); }
 
 function group_links() { $o = []; foreach (DEPTS as $d) foreach ($d[1] as $k) $o[$k] = CATS[$k][0]; return $o; }
@@ -52,6 +52,7 @@ function head($title, $desc, $canonical, $schema = null, $image = 'hero-parts') 
 <a class="skip" href="#main">Skip to content</a>
 <?php if (demo()) echo '<p class="demo">Preview. ' . (sample() ? 'Products, prices and opening hours' : 'Opening hours') . ' are examples.</p>'; ?>
 <?php if ($vc = viewing()) echo '<form class="viewing" method="post" action="/admin/view">' . csrf() . '<span>You see the prices of <b>' . e($vc['business']) . '</b></span><button class="link">Stop</button></form>'; ?>
+<?php if (buyer() && !preg_match('~^/account~', $_SERVER['REQUEST_URI'] ?? '')) echo '<form class="viewing mine" method="post" action="/account/prices">' . csrf() . '<input type="hidden" name="back" value="' . e(strtok($_SERVER['REQUEST_URI'] ?? '/', '#')) . '"><span>' . (hidden() ? 'Your own prices are hidden' : 'Prices for <b>' . e(buyer()['business']) . '</b>') . '</span><button class="link">' . (hidden() ? 'Show my prices' : 'Hide my prices') . '</button></form>'; ?>
 <?php $at = '/' . explode('/', trim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '', '/'))[0]; $on = fn($p) => $at === $p || ($p === '/parts' && $at === '/part') ? ' aria-current="page"' : ''; ?>
 <header class="top"><div class="wrap">
 <a class="logo" href="/"><img src="/assets/logo.svg" width="219" height="62" alt="JP Auto Parts, home"></a>

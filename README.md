@@ -18,7 +18,16 @@ the number in `DB_FILE` (`lib/data.php`) and the site imports the price list aga
 `lib/send.php` mails the forms to `LEAD_TO` and keeps a copy for 180 days in `jpautoparts-data/requests.sqlite`,
 outside the website folder.
 
+## Prices, cost and margin
+`lib/pricing.php`: three price levels, own discounts per customer, cost prices and the minimum margin. Cost prices come
+from a CSV (`jpautoparts-data/costs.sqlite`), otherwise from an estimate per product group. Only admins may see cost,
+profit and margin: never print them on a page for visitors or customers.
+
+## Email and invoices
+`lib/mail.php` has one layout for all emails. `lib/invoices.php` makes a PDF invoice when an order gets the status
+Completed and keeps it in `jpautoparts-data/invoices`. The PDF is made with FPDF (`lib/fpdf`, free licence).
+
 ## Business accounts
-`lib/auth.php`: log in, discounts per product group, orders. Everything is in `jpautoparts-data/accounts.sqlite`.
+`lib/auth.php`: log in, customers, orders. Everything is in `jpautoparts-data/accounts.sqlite`.
 The first admin asks for a link on `/login` with the address in `LEAD_TO`. If that mail does not arrive, the link
 is also in `jpautoparts-data/admin-login-link.txt`. New price lists are uploaded on `/admin/prices`.

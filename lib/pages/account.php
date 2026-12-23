@@ -1,5 +1,5 @@
 <?php if (!defined('JP')) exit;
-$m = buyer(); $d = my_discounts();
+$m = buyer(); $d = top_discounts();
 $o = $path === 'account/order' ? one('SELECT * FROM orders WHERE ref=? AND cid=?', [str('ref'), $m['id']]) : null;
 if ($path === 'account/order' && !$o) go('/account');
 head(($o ? "Order $o[ref]" : 'My account') . ' | JP Auto Parts', 'Your orders and prices at JP Auto Parts.', '/account'); ?>
@@ -9,15 +9,15 @@ head(($o ? "Order $o[ref]" : 'My account') . ' | JP Auto Parts', 'Your orders an
 <?php if (flash()) echo '<p class="ok" role="status">' . e(flash()) . '</p>'; ?>
 <?php if ($o) { $lines = json_decode($o['lines'], true); ?>
 <div class="acct"><div><?php order_table($lines, $o); ?></div>
-<aside><div class="box"><h2>Details</h2><ul><li><span>Status</span><?= status_tag($o['status']) ?></li><li><span>Date</span><span><?= date('M j, Y', $o['at']) ?></span></li><?php if ($o['po']) echo '<li><span>Your order number</span><span>' . e($o['po']) . '</span></li>'; ?><li><span>Delivery</span><span><?= e($o['delivery']) ?></span></li></ul><?php if ($o['note']) echo '<p>' . nl2br(e($o['note'])) . '</p>'; ?></div>
+<aside><div class="box"><h2>Details</h2><ul><li><span>Status</span><?= status_tag($o['status']) ?></li><li><span>Date</span><span><?= date('M j, Y', $o['at']) ?></span></li><?php if ($o['po']) echo '<li><span>Your order number</span><span>' . e($o['po']) . '</span></li>'; ?><li><span>Delivery</span><span><?= e($o['delivery']) ?></span></li><?php if ($i = invoice('oid', $o['id'])) echo '<li><span>Invoice</span><a href="/account/invoice?no=' . e($i['no']) . '" target="_blank">' . e($i['no']) . '</a></li>'; ?></ul><?php if ($o['note']) echo '<p>' . nl2br(e($o['note'])) . '</p>'; ?></div>
 <p style="margin-top:20px"><button class="btn" data-again="<?= e(json_encode(array_map(fn($x) => ['b' => $x['b'], 'n' => $x['n'], 'd' => $x['d'], 'p' => $x['p'], 'q' => $x['q']], $lines))) ?>">Order again</button></p></aside></div>
-<?php } else { $os = q('SELECT * FROM orders WHERE cid=? ORDER BY at DESC LIMIT 200', [$m['id']])->fetchAll(); ?>
+<?php } else { $os = q('SELECT o.*, i.no FROM orders o LEFT JOIN invoices i ON i.oid=o.id WHERE o.cid=? ORDER BY o.at DESC LIMIT 200', [$m['id']])->fetchAll(); ?>
 <div class="acct"><div><h2>Your orders</h2>
 <?php if (!$os) echo '<p>You have no orders yet. <a href="/parts">Find parts</a> or <a href="/request#paste">paste a list of part numbers</a>.</p>'; else { ?>
-<table class="tab"><thead><tr><th>Order</th><th>Date</th><th>Status</th><th class="r">Total before tax</th></tr></thead><tbody>
-<?php foreach ($os as $x) echo '<tr><td class="lead"><a href="/account/order?ref=' . e($x['ref']) . '">' . e($x['ref']) . '</a>' . ($x['po'] ? '<small>' . e($x['po']) . '</small>' : '') . '</td><td data-l="Date">' . date('M j, Y', $x['at']) . '</td><td data-l="Status">' . status_tag($x['status']) . '</td><td class="r" data-l="Total before tax">' . money($x['total']) . '</td></tr>'; ?>
+<table class="tab"><thead><tr><th>Order</th><th>Date</th><th>Status</th><th>Invoice</th><th class="r">Total before tax</th></tr></thead><tbody>
+<?php foreach ($os as $x) echo '<tr><td class="lead"><a href="/account/order?ref=' . e($x['ref']) . '">' . e($x['ref']) . '</a>' . ($x['po'] ? '<small>' . e($x['po']) . '</small>' : '') . '</td><td data-l="Date">' . date('M j, Y', $x['at']) . '</td><td data-l="Status">' . status_tag($x['status']) . '</td><td data-l="Invoice">' . ($x['no'] ? '<a href="/account/invoice?no=' . e($x['no']) . '" target="_blank">' . e($x['no']) . '</a>' : '') . '</td><td class="r" data-l="Total before tax">' . money($x['total']) . '</td></tr>'; ?>
 </tbody></table><?php } ?></div>
-<aside><div class="box"><h2>Your discounts</h2><?php if ($d) { echo '<ul>'; foreach (group_links() as $k => $n) if (isset($d[$k])) echo '<li><a href="/parts/' . $k . '">' . e($n) . '</a><span>' . pct($d[$k]) . '</span></li>'; echo '</ul><p>These are already taken off the prices you see on the website.</p>'; } else echo '<p>No discounts are set yet. Call us at ' . PHONE . '.</p>'; ?></div>
+<aside><div class="box"><h2>Your discounts</h2><?php if ($d) { echo '<ul>'; foreach (group_links() as $k => $n) if (isset($d[$k])) echo '<li><a href="/parts/' . $k . '">' . e($n) . '</a><span>up to ' . pct($d[$k]) . '</span></li>'; echo '</ul><p>These are already taken off the prices on the website. On some parts the discount is lower.</p>'; } else echo '<p>No discounts are set yet. Call us at ' . PHONE . '.</p>'; ?></div>
 <div class="box"><h2>Your details</h2><p><?= e($m['name']) ?><br><?= e($m['phone']) ?><br><?= e($m['email']) ?></p><p>Something changed? Call <a href="tel:+14163985555"><?= PHONE ?></a>.</p></div></aside></div>
 <?php } ?>
 </div>
