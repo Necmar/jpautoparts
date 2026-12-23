@@ -29,6 +29,6 @@ Completed and keeps it in `jpautoparts-data/invoices`. `lib/credits.php` has pay
 the delivery costs and the pages with rules: the texts in it are drafts until an admin approves them on `/admin/delivery`. The PDF is made with FPDF (`lib/fpdf`, free licence).
 
 ## Business accounts
-`lib/auth.php`: log in, customers, orders. Everything is in `jpautoparts-data/accounts.sqlite`.
+`lib/auth.php`: log in. `lib/orders.php`: orders. `lib/admin.php`: the admin and the rights of employees, see `can()` and `may()`. Everything is in `jpautoparts-data/accounts.sqlite`.
 The first admin asks for a link on `/login` with the address in `LEAD_TO`. If that mail does not arrive, the link
 is also in `jpautoparts-data/admin-login-link.txt`. New price lists are uploaded on `/admin/prices`.
