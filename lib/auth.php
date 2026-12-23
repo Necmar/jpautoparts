@@ -169,16 +169,13 @@ function handle_admin($path) {
 /* price list upload in pieces, so the upload limit of the server does not matter */
 function handle_upload() {
   $no = fn($m) => [422, ['ok' => false, 'error' => $m]]; $dir = data_dir();
-  /* first price list: only this exact file is accepted without logging in, remove after use */
-  $first = !(is_admin() && csrf_ok());
-  if ($first && (!own_post() || (int) ($_GET['total'] ?? 0) !== 1066205 || is_file($dir . '/' . DB_FILE))) return [403, ['ok' => false, 'error' => 'Log in again.']];
+  if (!is_admin() || !csrf_ok()) return [403, ['ok' => false, 'error' => 'Log in again.']];
   $at = (int) ($_GET['at'] ?? 0); $total = (int) ($_GET['total'] ?? 0); $f = "$dir/upload.part";
   if ($total < 1 || $total > 60 * 1048576) return $no('Use a file of at most 60 MB.');
   $d = (string) file_get_contents('php://input'); clearstatcache();
   if ($at === 0) @unlink($f); if (($at ? (int) @filesize($f) : 0) !== $at || $at + strlen($d) > $total || $d === '') return $no('The upload was interrupted. Try again.');
   if (file_put_contents($f, $d, FILE_APPEND) !== strlen($d)) return $no('The server could not save the file.');
   if ($at + strlen($d) < $total) return [200, ['ok' => true]];
-  if ($first && hash_file('sha256', $f) !== '97189c5b6c3ce5338f8fef6577bfb33a6e1c85d9efd7493bbb4eaafe54d4e11b') { @unlink($f); return [403, ['ok' => false, 'error' => 'Log in again.']]; }
   return use_price_list($f) ? [200, ['ok' => true, 'done' => true]] : $no('This is not a price list we can read. The current prices stay as they are.');
 }
 function use_price_list($f) {
