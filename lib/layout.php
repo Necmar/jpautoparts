@@ -21,9 +21,9 @@ function pic($r) { return img($r['img'] ?? ($r['cat'] === 'other' ? 'engine-cool
 function add_data($r) { return e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])); }
 function wa($t = '') { return 'https://wa.me/' . WHATSAPP . ($t ? '?text=' . rawurlencode($t) : ''); }
 
-function group_links() { return array_diff_key(array_map(fn($c) => $c[0], CATS), ['other' => 1]); }
+function group_links() { $o = []; foreach (DEPTS as $d) foreach ($d[2] as $k => $_) $o[$k] = CATS[$k][0]; return $o; }
 function icon($n) {
-  $d = ['search' => '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>', 'phone' => '<path d="M5 3h4l2 5-2.5 1.8a12 12 0 0 0 5.700 5.700L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>', 'list' => '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'][$n];
+  $d = ['search' => '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>', 'phone' => '<path d="M5 3h4l2 5-2.5 1.8a12 12 0 0 0 5.700 5.700L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z"/>', 'next' => '<path d="m9 5 7 7-7 7"/>', 'list' => '<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>'][$n];
   return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $d . '</svg>';
 }
 
@@ -56,8 +56,8 @@ function head($title, $desc, $canonical, $schema = null, $image = 'hero-parts') 
 <a class="logo" href="/"><img src="/assets/logo.svg" width="219" height="62" alt="JP Auto Parts, home"></a>
 <nav id="nav" aria-label="Main">
 <details class="mega"><summary<?= $on('/parts') ?>>Parts</summary><div class="panel"><div class="wrap">
-<ul><?php foreach (group_links() as $k => $n) echo '<li><a href="/parts/' . $k . '">' . e($n) . '</a></li>'; ?></ul>
-<p><a class="btn plain" href="/parts">All parts and makes</a></p>
+<?php foreach (DEPTS as [$name, , $list]) { echo '<div><b>' . e($name) . '</b><ul>'; foreach ($list as $k => $_) echo '<li><a href="/parts/' . $k . '">' . e(CATS[$k][0]) . '</a></li>'; echo '</ul></div>'; } ?>
+<p><a href="/parts">Search all parts and makes</a></p>
 </div></div></details>
 <a href="/trade"<?= $on('/trade') ?>>Trade pricing</a><a href="/contact"<?= $on('/contact') ?>>Contact</a>
 <form class="find" action="/parts" role="search"><label for="hs">Search by part number or name</label><input id="hs" name="q" type="search" value="<?= e(str('q')) ?>" placeholder="Part number or name" required><button aria-label="Search"><?= icon('search') ?></button></form>
@@ -119,10 +119,13 @@ function band($title, $text = '', $crumb = '') { ?>
 <div class="band"><div class="wrap"><?= $crumb ?><h1><?= e($title) ?></h1><?php if ($text) echo '<p>' . e($text) . '</p>'; ?></div></div>
 <?php }
 
-function groups($keys, $n) { ?>
-<ul class="groups">
-<?php foreach ($keys as $k) echo '<li><a href="/parts/' . $k . '"><img src="' . img($k) . '" width="900" height="800" alt="" loading="lazy"><b>' . e(CATS[$k][0]) . '</b>' . (isset($n[$k]) && !sample() ? '<span>' . number_format($n[$k]) . ' parts</span>' : '') . '</a></li>'; ?>
-</ul>
+function departments() { $c = sample() ? [] : cat_counts(); ?>
+<div class="depts">
+<?php foreach (DEPTS as [$name, $photo, $list]) { ?>
+<section class="dept"><div class="shot"><img src="<?= img($photo) ?>" width="900" height="800" alt="" loading="lazy"><h3><?= e($name) ?></h3></div>
+<ul><?php foreach ($list as $k => $ex) echo '<li><a href="/parts/' . $k . '" data-shot="' . img($k === 'other' ? 'battery' : $k) . '"><span><b>' . e(CATS[$k][0]) . '</b>' . e($ex) . '</span>' . (isset($c[$k]) ? '<em>' . number_format($c[$k]) . '</em>' : '') . icon('next') . '</a></li>'; ?></ul></section>
+<?php } ?>
+</div>
 <?php }
 
 function lookup() { ?>
