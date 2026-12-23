@@ -10,7 +10,7 @@ function data_dir() { return getenv('JP_DATA') ?: dirname(__DIR__, 2) . '/jpauto
 const MAKES = ['Acura','Alfa Romeo','Aston Martin','Audi','Bentley','BMW','Bugatti','Buick','Cadillac','Chevrolet','Chrysler','Daewoo','Dodge','Eagle','Ferrari','Fiat','Ford','Genesis','Geo','GMC','Honda','Hummer','Hyundai','Infiniti','Isuzu','Jaguar','Jeep','Kia','Lamborghini','Land Rover','Lexus','Lincoln','Lotus','Lucid','Maserati','Maybach','Mazda','Mercedes-Benz','Mercury','MINI','Mitsubishi','Nissan','Oldsmobile','Peugeot','Plymouth','Polestar','Pontiac','Porsche','Ram','Renault','Rivian','Rolls-Royce','Saab','Saturn','Scion','smart','Subaru','Suzuki','Tesla','Toyota','VinFast','Volkswagen','Volvo'];
 
 const CATS = [
-  'brakes' => ['Brakes', 'BRAKE|BRK|ROTOR|CALIPER|\bPADS?\b|\bDISC|DRUM|\bSHOES?\b|MASTER CYL|MAS CYL|WHEEL CYL|BENDIX|POWER STOP|RIGHT STOP|CERAMIC'],
+  'brakes' => ['Brakes', 'BRAKE|BRK|ROTOR|CALIPER|\bPADS?\b|\bDISCS?\b|(?<!\/)DRUM|\bSHOES?\b|MASTER CYL|MAS CYL|WHEEL CYL|BENDIX|POWER STOP|RIGHT STOP|CERAMIC'],
   'lighting' => ['Lighting', 'HEAD ?LI?GHT|HEAD ?LAMP|TAIL ?LIGHT|TAIL ?LAMP|\bLAMP|\bBULB|FOG|\bLED\b'],
   'filters' => ['Filters', 'FILTER'],
   'sensors-ignition' => ['Sensors & ignition', 'SENSOR|IGNITION|IGN COIL|\bIGN\b|SPARK|WIRE SET|\bCOIL\b(?!.*SPRING)|^HOL\b(?! BMR)|OXYGEN|\bABS\b|\bMAF\b|WALKER MASS|SWITCH|DISTRIB'],
@@ -44,6 +44,9 @@ function dict_hit($text, $list) {
   return null;
 }
 function vehicle_of($desc, $x) {
+  /* words in product names that are also model names */
+  $desc = preg_replace('/DIRECT FIT|SPARK PLUGS?|FLEX PIPE|FLEET METLOK|CUT TO FIT|^(HOL|TAFF) CTS(?=\/)/', ' ', $desc);
+  $desc = preg_replace('/\bGRD\b/', 'GRAND', $desc);
   $d = preg_replace('/([A-Z])(\d{2}-\d{2})\b/', '$1 $2', $desc);
   $p = explode('/', $d); $seg = $p[1] ?? $d;
   if ($h = dict_hit($seg, $x['MODEL_DICT']) ?? dict_hit($d, $x['MODEL_DICT'])) return [$h[1], $h[2]];
@@ -66,21 +69,22 @@ function source_blocks($file) {
   }
   return $seen;
 }
+const DB_FILE = 'parts-2.sqlite'; /* raise the number when the tables change, the site then imports again */
 function build_db($src, $out) {
   @set_time_limit(180); @ini_set('memory_limit', '256M');
   $bl = source_blocks($src); if (empty($bl['parts'])) return false;
   $tmp = $out . '.tmp'; @unlink($tmp);
   $db = new PDO('sqlite:' . $tmp); $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
   $db->exec('PRAGMA journal_mode=OFF; PRAGMA synchronous=OFF;
-    CREATE TABLE parts(id INTEGER PRIMARY KEY, brand TEXT, pn TEXT, descr TEXT, price INT, yf INT, yt INT, cat TEXT, mk TEXT, md TEXT, hay TEXT);
+    CREATE TABLE parts(id INTEGER PRIMARY KEY, brand TEXT, pn TEXT, descr TEXT, price INT, yf INT, yt INT, cat TEXT, mk TEXT, md TEXT, hay TEXT, title TEXT);
     CREATE TABLE vehicles(year INT, make TEXT, model TEXT);');
   $db->beginTransaction();
-  $q = $db->prepare('INSERT INTO parts(brand,pn,descr,price,yf,yt,cat,mk,md,hay) VALUES(?,?,?,?,?,?,?,?,?,?)');
+  $q = $db->prepare('INSERT INTO parts(brand,pn,descr,price,yf,yt,cat,mk,md,hay,title) VALUES(?,?,?,?,?,?,?,?,?,?,?)');
   foreach (explode("\n", $bl['parts']) as $l) {
     $r = explode("\t", rtrim($l, "\r")); if (count($r) < 4) continue;
-    $d = strtoupper(trim($r[2])); [$mk, $md] = vehicle_of($d, $bl); $c = category_of($d);
+    $d = strtoupper(trim($r[2])); [$mk, $md] = vehicle_of($d, $bl); $c = category_of($d); $t = readable($d, $c, $mk, $md, ($r[4] ?? '') ?: null, ($r[5] ?? '') ?: null);
     $q->execute([trim($r[0]), trim($r[1]), $d, (int) round($r[3] * 100), ($r[4] ?? '') ?: null, ($r[5] ?? '') ?: null, $c, $mk, $md,
-      strtoupper("$r[0] $r[1] " . preg_replace('/[^A-Za-z0-9]/', '', $r[1]) . " $d $mk $md " . CATS[$c][0])]);
+      strtoupper("$r[0] $r[1] " . preg_replace('/[^A-Za-z0-9]/', '', $r[1]) . " $d $mk $md " . CATS[$c][0] . " $t"), $t]);
   }
   $names = array_combine(array_map('strtoupper', MAKES), MAKES); $done = [];
   $q = $db->prepare('INSERT INTO vehicles VALUES(?,?,?)');
@@ -95,7 +99,7 @@ function build_db($src, $out) {
 }
 function db() {
   static $db = false; if ($db !== false) return $db;
-  $dir = data_dir(); $out = "$dir/parts.sqlite";
+  $dir = data_dir(); $out = "$dir/" . DB_FILE;
   $src = glob("$dir/*.html") ?: []; usort($src, fn($a, $b) => filemtime($b) - filemtime($a));
   if ($src && (!is_file($out) || filemtime($out) < filemtime($src[0]))) {
     $lock = fopen("$dir/import.lock", 'c');
@@ -111,11 +115,10 @@ function db() {
   return $db;
 }
 function demo() { return (bool) preg_match('/(^|\.)necmardemo\.nl$|^localhost$/', strtok(host(), ':')); }
-function sample() { return demo() && !is_file(data_dir() . '/parts.sqlite'); }
+function sample() { return demo() && !is_file(data_dir() . '/' . DB_FILE); }
 function rows($sql, $a = []) { if (!db()) return []; $q = db()->prepare($sql); $q->execute($a); return $q->fetchAll(); }
 function cat_counts() { static $c; return $c ??= array_column(rows('SELECT cat, COUNT(*) n FROM parts GROUP BY cat'), 'n', 'cat'); }
 
-/* without the price list the browser asks the public NHTSA service for models */
 /* lib/vehicles.json: make > model > [year ranges, engines], engine = [fuel, litres, cylinders, hp, from, to].
    Built from US EPA fuel economy and test car data and the Canadian Vehicle Specifications. */
 function vehicles() { static $v; return $v ??= json_decode(file_get_contents(__DIR__ . '/vehicles.json'), true) ?: []; }
