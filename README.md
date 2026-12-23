@@ -10,3 +10,10 @@ Website of JP Auto Parts, Toronto. Plain PHP, no build step. Pushing to `main` d
 The price list is not in this repository. Put the store test HTML file in the folder
 `jpautoparts-data`, next to the website folder on the server. The site imports it on the next visit.
 Upload a newer file to refresh the prices.
+
+The product names are made from the price list text by `lib/names.php`. After a change in those rules, raise
+the number in `DB_FILE` (`lib/data.php`) and the site imports the price list again.
+
+## Requests
+`lib/send.php` mails the forms to `LEAD_TO` and keeps a copy for 180 days in `jpautoparts-data/requests.sqlite`,
+outside the website folder.
