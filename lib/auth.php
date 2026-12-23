@@ -149,7 +149,7 @@ function handle_admin($path) {
     $v = [$email, field('business', 80), field('name', 80), field('phone', 30), $s, field('note', 1000, true)];
     acc()->beginTransaction();
     if ($c) q('UPDATE customers SET email=?,business=?,name=?,phone=?,status=?,note=? WHERE id=?', [...$v, $id]); else { q('INSERT INTO customers(email,business,name,phone,status,note,created) VALUES(?,?,?,?,?,?,?)', [...$v, time()]); $id = (int) acc()->lastInsertId(); }
-    q('UPDATE customers SET level=?,address=? WHERE id=?', [$level, field('address', 200, true), $id]); q('DELETE FROM discounts WHERE cid=?', [$id]);
+    q('UPDATE customers SET level=?,address=?,prov=? WHERE id=?', [$level, field('address', 200, true), isset(PROVINCES[field('prov', 2)]) ? field('prov', 2) : 'ON', $id]); q('DELETE FROM discounts WHERE cid=?', [$id]);
     foreach ($p as $k => $x) q('INSERT INTO discounts VALUES(?,?,?)', [$id, $k, $x]);
     if ($s !== 'active' || ($c && $c['email'] !== $email)) { q('DELETE FROM sessions WHERE cid=?', [$id]); q('DELETE FROM tokens WHERE cid=?', [$id]); }
     acc()->commit();

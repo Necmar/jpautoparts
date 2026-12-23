@@ -2,24 +2,35 @@
 if (!defined('JP')) exit;
 /* An order that is completed gets one invoice. The numbers and amounts stay as they were on that day.
    The PDF files are in jpautoparts-data/invoices, outside the website folder. */
+/* GST/HST by province, rates of the Canada Revenue Agency, December 2026. Provincial taxes such as PST and QST are not in here. */
+const PROVINCES = ['ON' => ['Ontario', 'HST', 13], 'NB' => ['New Brunswick', 'HST', 15], 'NL' => ['Newfoundland and Labrador', 'HST', 15], 'NS' => ['Nova Scotia', 'HST', 14], 'PE' => ['Prince Edward Island', 'HST', 15],
+  'AB' => ['Alberta', 'GST', 5], 'BC' => ['British Columbia', 'GST', 5], 'MB' => ['Manitoba', 'GST', 5], 'NT' => ['Northwest Territories', 'GST', 5], 'NU' => ['Nunavut', 'GST', 5], 'QC' => ['Quebec', 'GST', 5], 'SK' => ['Saskatchewan', 'GST', 5], 'YT' => ['Yukon', 'GST', 5]];
+/* the tax follows the place where the customer gets the goods: Ontario when they pick up at the shop */
+function tax_province($o, $c) { return str_starts_with($o['delivery'], 'Pick') || !isset(PROVINCES[$c['prov']]) ? 'ON' : $c['prov']; }
+/* 9 digits with a check digit, then RT and 4 digits */
+function tax_number($s) {
+  if (!preg_match('/^(\d{9})RT(\d{4})$/', preg_replace('/[\s-]/', '', strtoupper($s)), $m) || (int) $m[1] === 0) return null;
+  $t = 0; foreach (str_split($m[1]) as $k => $d) { $d = $k % 2 ? $d * 2 : (int) $d; $t += $d > 9 ? $d - 9 : $d; } return $t % 10 ? null : "$m[1] RT$m[2]";
+}
 function invoice_tables($db) {
-  if ($db->query('PRAGMA user_version')->fetchColumn() >= 3) return;
+  if ($db->query('PRAGMA user_version')->fetchColumn() >= 4) return;
   $db->exec('BEGIN IMMEDIATE');
   try {
     if ($db->query('PRAGMA user_version')->fetchColumn() < 3) $db->exec("ALTER TABLE customers ADD COLUMN address TEXT DEFAULT '';
       CREATE TABLE invoices(id INTEGER PRIMARY KEY, no TEXT UNIQUE, year INT, seq INT, oid INT UNIQUE, cid INT, at INT, sub INT, taxed INT, total INT, data TEXT, UNIQUE(year,seq)); PRAGMA user_version=3;");
+    if ($db->query('PRAGMA user_version')->fetchColumn() < 4) $db->exec("ALTER TABLE customers ADD COLUMN prov TEXT DEFAULT 'ON'; PRAGMA user_version=4;");
     $db->exec('COMMIT');
   } catch (Throwable $e) { $db->exec('ROLLBACK'); throw $e; }
 }
-/* tax and terms are examples until they are saved on /admin/invoices */
-function invoice_settings() { return (json_decode(setting('invoice'), true) ?: []) + ['name' => 'JP Auto Parts', 'address' => "4471 Chesswood Drive\nToronto, ON M3J 2C3", 'hst' => '', 'tax' => 'HST', 'rate' => 13, 'days' => 30, 'pay' => '']; }
+/* the terms are examples until they are saved on /admin/invoices */
+function invoice_settings() { return (json_decode(setting('invoice'), true) ?: []) + ['name' => 'JP Auto Parts', 'address' => "4471 Chesswood Drive\nToronto, ON M3J 2C3", 'hst' => '', 'days' => 30, 'pay' => '']; }
 function invoice($by, $v) { $i = one("SELECT * FROM invoices WHERE $by=?", [$v]); if ($i) $i['data'] = json_decode($i['data'], true); return $i; }
 
 function make_invoice($o) {
   if ($i = invoice('oid', $o['id'])) return $i;
   $l = json_decode($o['lines'], true) ?: []; if (!$l || $o['open']) return null; foreach ($l as $x) if ($x['p'] === null) return null;
-  $c = one('SELECT * FROM customers WHERE id=?', [$o['cid']]); $s = invoice_settings(); $sub = array_sum(array_map(fn($x) => $x['p'] * $x['q'], $l)); $tax = (int) round($sub * $s['rate'] / 100); $y = (int) date('Y'); $at = time();
-  $d = ['seller' => ['name' => $s['name'], 'address' => $s['address'], 'hst' => $s['hst']], 'tax' => $s['tax'], 'rate' => (float) $s['rate'], 'days' => (int) $s['days'], 'pay' => $s['pay'], 'buyer' => ['business' => $c['business'], 'name' => $c['name'], 'address' => $c['address'], 'email' => $c['email'], 'phone' => $c['phone']], 'ref' => $o['ref'], 'po' => $o['po'], 'car' => $o['car'], 'delivery' => $o['delivery'], 'lines' => $l];
+  $c = one('SELECT * FROM customers WHERE id=?', [$o['cid']]); $s = invoice_settings(); [$prov, $tn, $rate] = PROVINCES[tax_province($o, $c)]; $sub = array_sum(array_map(fn($x) => $x['p'] * $x['q'], $l)); $tax = (int) round($sub * $rate / 100); $y = (int) date('Y'); $at = time();
+  $d = ['seller' => ['name' => $s['name'], 'address' => $s['address'], 'hst' => $s['hst']], 'tax' => $tn, 'rate' => (float) $rate, 'prov' => $prov, 'days' => (int) $s['days'], 'pay' => $s['pay'], 'buyer' => ['business' => $c['business'], 'name' => $c['name'], 'address' => $c['address'], 'email' => $c['email'], 'phone' => $c['phone']], 'ref' => $o['ref'], 'po' => $o['po'], 'car' => $o['car'], 'delivery' => $o['delivery'], 'lines' => $l];
   acc()->exec('BEGIN IMMEDIATE');
   try {
     if (!one('SELECT id FROM invoices WHERE oid=?', [$o['id']])) { $n = (int) one('SELECT MAX(seq) n FROM invoices WHERE year=?', [$y])['n'] + 1; q('INSERT INTO invoices(no,year,seq,oid,cid,at,sub,taxed,total,data) VALUES(?,?,?,?,?,?,?,?,?,?)', [sprintf('INV-%d-%04d', $y, $n), $y, $n, $o['id'], $o['cid'], $at, $sub, $tax, $sub + $tax, json_encode($d)]); }
@@ -31,7 +42,7 @@ function make_invoice($o) {
 function invoice_pdf($i) {
   $dir = data_dir() . '/invoices'; $f = "$dir/$i[no].pdf"; $s = invoice_settings();
   if ($i['data']['seller']['hst'] === '' && $s['hst'] !== '') { $i['data']['seller'] = ['name' => $s['name'], 'address' => $s['address'], 'hst' => $s['hst']]; q('UPDATE invoices SET data=? WHERE id=?', [json_encode($i['data']), $i['id']]); @unlink($f); }
-  if (is_file($f) && filesize($f) > 500) return file_get_contents($f);
+  if ($i['data']['seller']['hst'] !== '' && is_file($f) && filesize($f) > 500) return file_get_contents($f);
   $pdf = draw_invoice($i); if (!is_dir($dir)) @mkdir($dir, 0750); if (@file_put_contents("$f.tmp", $pdf, LOCK_EX)) { @chmod("$f.tmp", 0600); @rename("$f.tmp", $f); } return $pdf;
 }
 function show_invoice($i) {
@@ -61,9 +72,9 @@ function handle_invoice($path) {
     if ($o['open']) go("/admin/order?ref=$o[ref]"); go("/admin/order?ref=$o[ref]&ok=" . (tell_customer($o) ? 'invoiced' : 'uninvoiced'));
   }
   if ($path === 'admin/invoices') {
-    $r = percent($_POST['rate'] ?? '', 30); $days = field('days', 3); $v = ['name' => field('name', 80), 'address' => field('address', 200, true), 'hst' => field('hst', 30), 'tax' => field('tax', 20), 'rate' => $r, 'days' => (int) $days, 'pay' => field('pay', 400, true)];
+    $n = field('hst', 30); $days = field('days', 3); $v = ['name' => field('name', 80), 'address' => field('address', 200, true), 'hst' => $n === '' ? '' : tax_number($n), 'days' => (int) $days, 'pay' => field('pay', 400, true)];
     if ($v['name'] === '' || $v['address'] === '') return 'Not saved. Fill in the name and address of your business.';
-    if ($r === false || $r === null || $v['tax'] === '') return 'Not saved. Fill in the name of the tax and a percentage.';
+    if ($v['hst'] === null) return 'Not saved. This HST number is not valid. It has 9 digits, then RT and 4 digits.';
     if (!ctype_digit($days)) return 'Not saved. Fill in the number of days to pay, or 0.';
     setting('invoice', json_encode($v)); go('/admin/invoices?ok=saved');
   }
@@ -83,12 +94,12 @@ function draw_invoice($i) {
   $p->AliasNbPages(); $p->SetTitle($w("Invoice $i[no]")); $p->SetAuthor($w($d['seller']['name'])); $p->SetMargins($L, 16, 18); $p->SetAutoPageBreak(false); $p->AddPage();
   $p->SetFillColor(196, 22, 28); $p->Rect(0, 0, 216, 2.2, 'F'); $p->Image(dirname(__DIR__) . '/assets/logo-mail.png', $L, 14, 58);
   $ink(); $font(27, 'B'); $p->SetXY(110, 15); $p->Cell($R - 110, 11, 'Invoice', 0, 2, 'R'); $font(11.5); $p->Cell($R - 110, 6, $i['no'], 0, 0, 'R');
-  $y = 45; if ($d['seller']['hst'] === '') { $p->SetFillColor(246, 226, 184); $p->Rect($L, 37, $W, 8, 'F'); $font(9.5, 'B'); $p->SetXY($L + 3, 37); $p->Cell($W, 8, $w("Example. The $d[tax] registration number of the seller is not filled in yet.")); $y = 53; }
+  $y = 45; if ($d['seller']['hst'] === '') { $p->SetFillColor(246, 226, 184); $p->Rect($L, 37, $W, 8, 'F'); $font(9.5, 'B'); $p->SetXY($L + 3, 37); $p->Cell($W, 8, $w('Example, not a valid tax invoice. The GST/HST number of the seller is not filled in yet.')); $y = 53; }
   $col = function ($x, $wd, $head, $rows) use ($p, $w, $ink, $soft, $font, $y) { $p->SetXY($x, $y); $soft(); $font(9.5); $p->Cell($wd, 5.5, $head, 0, 2); $ink(); foreach ($rows as $k => $r) if (trim((string) $r) !== '') { $font(10.5, $k === 0 ? 'B' : ''); $p->SetX($x); $p->MultiCell($wd, 5.2, $w($r), 0, 'L'); } return $p->GetY(); };
   $b = $d['buyer']; $s = $d['seller'];
   $y1 = $col($L, 58, 'Invoice to', [$b['business'], $b['name'], $b['address'], $b['phone'], $b['email']]);
-  $y2 = $col(80, 54, 'From', [$s['name'], $s['address'], $s['hst'] !== '' ? "$d[tax] number $s[hst]" : '']);
-  $p->SetXY(139, $y); $fy = $y; foreach (['Invoice date' => date('F j, Y', $i['at']), 'Pay before' => $d['days'] ? date('F j, Y', $i['at'] + $d['days'] * 86400) : 'On receipt', 'Order' => $d['ref'], 'Your number' => $d['po'], 'Vehicle' => $d['car']] as $k => $v) if (trim((string) $v) !== '') { $p->SetXY(139, $fy); $soft(); $font(9.5); $p->Cell(23, 5.8, $k); $ink(); $font(10); $p->MultiCell($R - 162, 5.8, $w($v), 0, 'R'); $fy = $p->GetY(); }
+  $y2 = $col(80, 54, 'From', [$s['name'], $s['address'], 'GST/HST number', $s['hst'] !== '' ? $s['hst'] : '000000000 RT0001 (example)']);
+  $p->SetXY(139, $y); $fy = $y; foreach (['Invoice date' => date('F j, Y', $i['at']), 'Pay before' => $d['days'] ? date('F j, Y', $i['at'] + $d['days'] * 86400) : 'On receipt', 'Order' => $d['ref'], 'Your number' => $d['po'], 'Delivered in' => $d['prov'] ?? '', 'Vehicle' => $d['car']] as $k => $v) if (trim((string) $v) !== '') { $p->SetXY(139, $fy); $soft(); $font(9.5); $p->Cell(23, 5.8, $k); $ink(); $font(10); $p->MultiCell($R - 162, 5.8, $w($v), 0, 'R'); $fy = $p->GetY(); }
   $head = function ($y) use ($p, $L, $R, $ink, $font) { $ink(); $font(10, 'B'); $p->SetXY($L, $y); $p->Cell(104, 8, 'Part'); $p->Cell(18, 8, 'Quantity', 0, 0, 'R'); $p->Cell(28, 8, 'Price', 0, 0, 'R'); $p->Cell($R - $L - 150, 8, 'Amount', 0, 0, 'R'); $p->SetDrawColor(26, 24, 23); $p->SetLineWidth(.3); $p->Line($L, $y + 8, $R, $y + 8); $p->SetLineWidth(.2); return $y + 8; };
   $y = $head(max($y1, $y2, $fy) + 10);
   foreach ($d['lines'] as $x) {
@@ -100,6 +111,6 @@ function draw_invoice($i) {
   if ($y > 199 - 5.4 * substr_count($d['pay'], "\n")) { $p->AddPage(); $y = 16; }
   $y += 4; foreach (['Subtotal' => $i['sub'], $d['tax'] . ' ' . pct($d['rate']) => $i['taxed']] as $k => $v) { $p->SetXY(128, $y); $ink(); $font(10.5); $p->Cell(35, 6.5, $w($k)); $p->Cell($R - 163, 6.5, money($v), 0, 0, 'R'); $y += 6.5; }
   $p->SetDrawColor(26, 24, 23); $p->SetLineWidth(.3); $p->Line(128, $y + 1.5, $R, $y + 1.5); $p->SetXY(128, $y + 3); $font(13, 'B'); $p->Cell(35, 8, 'Total'); $p->Cell($R - 163, 8, money($i['total']) . ' CAD', 0, 0, 'R'); $y += 20;
-  $p->SetXY($L, $y); $ink(); $font(10.5, 'B'); $p->Cell($W, 6, 'Payment', 0, 2); $font(10.5); $p->MultiCell(120, 5.4, $w(($d['days'] ? "Pay within $d[days] days, before " . date('F j, Y', $i['at'] + $d['days'] * 86400) . '.' : 'Pay on receipt.') . " Mention $i[no] with your payment." . ($d['pay'] !== '' ? "\n$d[pay]" : '') . "\nQuestions about this invoice? Call " . PHONE . '.'), 0, 'L');
+  $p->SetXY($L, $y); $ink(); $font(10.5, 'B'); $p->Cell($W, 6, 'Payment', 0, 2); $font(10.5); $p->MultiCell(120, 5.4, $w(($d['days'] ? "Pay within $d[days] days, before " . date('F j, Y', $i['at'] + $d['days'] * 86400) . '.' : 'Pay on receipt.') . " Mention $i[no] with your payment." . ($d['pay'] !== '' ? "\n$d[pay]\nQuestions about this invoice? Call " . PHONE . '.' : "\nCall " . PHONE . ' for the payment details or with questions about this invoice.')), 0, 'L');
   return $p->Output('S');
 }
