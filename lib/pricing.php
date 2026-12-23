@@ -172,7 +172,7 @@ function handle_pricing($path) {
     acc()->beginTransaction(); foreach ($c as $k => $v) { q('INSERT OR IGNORE INTO margins VALUES(?,NULL,60,NULL)', [$k]); q('UPDATE margins SET cost=? WHERE cat=?', [$v, $k]); } acc()->commit();
     setting('estimates', 'own'); refresh_costs(); go('/admin/prices?ok=estimates#costs');
   }
-  if ($path === 'admin/example') { if ($c = one('SELECT id FROM customers WHERE email=?', [EXAMPLE_MAIL])) { foreach (q('SELECT no FROM invoices WHERE cid=?', [$c['id']])->fetchAll() as $i) @unlink(data_dir() . "/invoices/$i[no].pdf"); foreach (['orders', 'invoices', 'discounts', 'sessions', 'tokens'] as $t) q("DELETE FROM $t WHERE cid=?", [$c['id']]); q('DELETE FROM customers WHERE id=?', [$c['id']]); } go('/admin/customers?ok=removed'); }
+  if ($path === 'admin/example') { if ($c = one('SELECT id FROM customers WHERE email=?', [EXAMPLE_MAIL])) { foreach (q('SELECT no FROM invoices WHERE cid=?', [$c['id']])->fetchAll() as $i) @unlink(data_dir() . "/invoices/$i[no].pdf"); foreach (q('SELECT no FROM credits WHERE cid=?', [$c['id']])->fetchAll() as $i) @unlink(data_dir() . "/invoices/$i[no].pdf"); foreach (['orders', 'invoices', 'credits', 'discounts', 'sessions', 'tokens'] as $t) q("DELETE FROM $t WHERE cid=?", [$c['id']]); q('DELETE FROM customers WHERE id=?', [$c['id']]); } go('/admin/customers?ok=removed'); }
   return null;
 }
 /* once, on the demo site only: one customer and one order to show how the prices work */
