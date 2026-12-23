@@ -13,6 +13,7 @@ head('My parts list | JP Auto Parts', 'Send your parts list to JP Auto Parts in 
 <form class="buy" id="send" data-send action="/send" method="post" novalidate>
 <h2>Place your order</h2>
 <p>For <?= e($m['business']) ?>, with your own prices. We confirm availability before you pay anything.</p>
+<?php if (hidden()) echo '<p>Your own prices are hidden, so the list shows list prices. The order gets your own prices.</p>'; ?>
 <input type="hidden" name="kind" value="order"><input type="hidden" name="items"><?= csrf() ?>
 <label for="r-po">Your order number <small>optional</small></label><input id="r-po" name="po" maxlength="40">
 <label for="r-car">Vehicle or VIN <small>optional</small></label><input id="r-car" name="car" maxlength="140" placeholder="2015 Honda Civic">
