@@ -10,6 +10,8 @@ require __DIR__ . '/lib/auth.php';
 require __DIR__ . '/lib/pricing.php';
 require __DIR__ . '/lib/mail.php';
 require __DIR__ . '/lib/invoices.php';
+require __DIR__ . '/lib/credits.php';
+require __DIR__ . '/lib/delivery.php';
 
 $path = trim(rawurldecode(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?: ''), '/');
 if (demo()) header('X-Robots-Tag: noindex, nofollow');
@@ -34,7 +36,7 @@ if (in_array($path, ['send', 'api/match', 'api/prices', 'admin/upload'], true)) 
 if ($path === 'sitemap.xml') {
   header('Content-Type: application/xml');
   echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
-  foreach (['', 'parts', 'trade', 'contact', 'privacy'] as $p) echo '<url><loc>' . e(base() . '/' . $p) . '</loc></url>';
+  foreach (array_merge(['', 'parts', 'trade', 'contact', 'privacy'], rules_ok() ? array_keys(RULES) : []) as $p) echo '<url><loc>' . e(base() . '/' . $p) . '</loc></url>';
   foreach (cat_counts() as $c => $n) if ($c !== 'other') echo '<url><loc>' . e(base() . "/parts/$c") . '</loc></url>';
   exit('</urlset>');
 }
@@ -57,13 +59,13 @@ if (preg_match('~^(login|password|account|admin)(/|$)~', $path)) {
   }
   if (preg_match('~^admin~', $path) && !is_admin()) go('/login');
   if ($path === 'admin/costs.csv') cost_sheet();
-  if ($path === 'admin/invoice') show_invoice();
+  if ($path === 'admin/invoice') { if ($error) $path = 'admin/order'; else show_invoice(); }
   if ($path === 'admin/costs') $path = 'admin/prices';
   if (preg_match('~^account~', $path) && !buyer()) go(is_admin() ? '/admin' : '/login');
   if ($path === 'account/invoice') show_invoice(buyer()['id']);
   if ($path === 'login' && me()) go(is_admin() ? '/admin' : '/account');
 }
-$pages = ['login' => 'login', 'password' => 'login', 'account' => 'account', 'account/order' => 'account', 'admin' => 'admin', 'admin/order' => 'admin', 'admin/customers' => 'admin', 'admin/customer' => 'admin', 'admin/requests' => 'admin', 'admin/prices' => 'admin', 'admin/levels' => 'admin', 'admin/invoices' => 'admin', 'admin/check' => 'admin', '' => 'home', 'parts' => 'parts', 'part' => 'part', 'request' => 'request', 'trade' => 'trade', 'contact' => 'contact', 'privacy' => 'privacy'];
+$pages = ['login' => 'login', 'password' => 'login', 'account' => 'account', 'account/order' => 'account', 'admin' => 'admin', 'admin/order' => 'admin', 'admin/customers' => 'admin', 'admin/customer' => 'admin', 'admin/requests' => 'admin', 'admin/prices' => 'admin', 'admin/levels' => 'admin', 'admin/invoices' => 'admin', 'admin/check' => 'admin', 'admin/delivery' => 'admin', 'delivery' => 'info', 'returns' => 'info', 'warranty' => 'info', '' => 'home', 'parts' => 'parts', 'part' => 'part', 'request' => 'request', 'trade' => 'trade', 'contact' => 'contact', 'privacy' => 'privacy'];
 $cat = '';
 if (preg_match('#^parts/([a-z-]+)$#', $path, $m) && isset(CATS[$m[1]])) { $cat = $m[1]; $path = 'parts'; }
 $page = $pages[$path] ?? '404';

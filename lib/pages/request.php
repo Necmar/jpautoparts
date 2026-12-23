@@ -18,10 +18,16 @@ head('My parts list | JP Auto Parts', 'Send your parts list to JP Auto Parts in 
 <label for="r-po">Your order number <small>optional</small></label><input id="r-po" name="po" maxlength="40">
 <label for="r-car">Vehicle or VIN <small>optional</small></label><input id="r-car" name="car" maxlength="140" placeholder="2015 Honda Civic">
 <label for="r-get">How do you want to get it?</label><select id="r-get" name="get"><option>Pick up at the shop</option><option>Deliver it, within two days</option></select>
-<label for="r-note">Anything else? <small>optional</small></label><textarea id="r-note" name="note" rows="3" maxlength="2000" placeholder="Delivery address, left or right side"></textarea>
+<?php $a = (json_decode($m['ship'] ?? '', true) ?: []) + ['street' => '', 'city' => '', 'prov' => $m['prov'] ?? 'ON', 'postal' => '']; ?>
+<fieldset id="ship" hidden data-fee="<?= e(json_encode(delivery_settings())) ?>"<?= hidden() ? ' data-hidden' : '' ?>><legend>Delivery address</legend>
+<label for="r-st">Street and number</label><input id="r-st" name="street" autocomplete="street-address" maxlength="100" value="<?= e($a['street']) ?>">
+<label for="r-ci">City</label><input id="r-ci" name="city" autocomplete="address-level2" maxlength="60" value="<?= e($a['city']) ?>">
+<div class="two"><div><label for="r-pr">Province</label><select id="r-pr" name="prov"><?php foreach (PROVINCES as $k => $x) echo "<option value=\"$k\"" . ($k === $a['prov'] ? ' selected' : '') . ">$x[0]</option>"; ?></select></div><div><label for="r-pc">Postal code</label><input id="r-pc" name="postal" autocomplete="postal-code" autocapitalize="characters" maxlength="7" placeholder="M3J 2C3" value="<?= e($a['postal']) ?>"></div></div>
+<p id="fee" role="status"></p></fieldset>
+<label for="r-note">Anything else? <small>optional</small></label><textarea id="r-note" name="note" rows="3" maxlength="2000" placeholder="Left or right side, best time to deliver"></textarea>
 <p class="err" role="alert"></p>
 <button class="btn">Place order</button>
-<p>You get a confirmation by email and can follow the order in <a href="/account">your account</a>.</p>
+<p>You get a confirmation by email and can follow the order in <a href="/account">your account</a>.<?php if (rules_public()) echo ' Read the rules for <a href="/delivery">delivery</a> and <a href="/returns">returns</a>.'; ?></p>
 </form>
 <?php } elseif (is_admin()) { ?>
 <div class="buy"><h2>You are logged in as admin</h2><p>Only customers can place an order here. <?= viewing() ? 'The prices on this list are those of ' . e(viewing()['business']) . '.' : 'To see the prices of a customer, open that customer and choose “View the website with these prices”.' ?></p><a class="btn plain" href="/admin/customers">Customers</a></div>

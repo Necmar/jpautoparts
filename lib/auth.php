@@ -16,7 +16,7 @@ function acc() {
       CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, ref TEXT UNIQUE, cid INT, at INT, status TEXT DEFAULT 'new', po TEXT, delivery TEXT, car TEXT, note TEXT, total INT, open INT, lines TEXT);
       CREATE INDEX IF NOT EXISTS o ON orders(cid,at);");
     if (!$db->query('PRAGMA user_version')->fetchColumn()) $db->exec('ALTER TABLE sessions ADD COLUMN view INT DEFAULT 0; PRAGMA user_version=1;');
-    pricing_tables($db); invoice_tables($db);
+    pricing_tables($db); invoice_tables($db); delivery_tables($db);
     @chmod("$dir/accounts.sqlite", 0600);
   } catch (Throwable $e) { error_log('JP accounts: ' . $e->getMessage()); $db = null; }
   return $db;
@@ -56,7 +56,7 @@ function own_post() {
 function csrf_ok() { return me() && own_post() && hash_equals(me()['csrf'], (string) ($_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF'] ?? '')); }
 function csrf() { return '<input type="hidden" name="csrf" value="' . e(me()['csrf'] ?? '') . '">'; }
 function go($to) { header('Location: ' . $to, true, 303); exit; }
-function flash() { return ['saved' => 'Saved.', 'sent' => 'Saved. We sent the login link.', 'unsent' => 'Saved, but the login link could not be mailed.', 'status' => 'Saved.', 'told' => 'Status changed. The customer got an email.', 'untold' => 'Status changed, but the email to the customer could not be sent.', 'invoiced' => 'The invoice is sent to the customer.', 'uninvoiced' => 'The invoice is ready, but the email could not be sent.', 'password' => 'Your password is saved.', 'prices' => 'The new price list is live.', 'levels' => 'Saved. Every customer on these levels sees the new prices.', 'costs' => 'The new cost prices are in use.', 'estimates' => 'The estimates are saved.', 'dropped' => 'The cost prices are removed. The website uses the estimates again.', 'removed' => 'The example is removed.'][str('ok')] ?? ''; }
+function flash() { return ['saved' => 'Saved.', 'sent' => 'Saved. We sent the login link.', 'unsent' => 'Saved, but the login link could not be mailed.', 'status' => 'Saved.', 'told' => 'Status changed. The customer got an email.', 'untold' => 'Status changed, but the email to the customer could not be sent.', 'invoiced' => 'The invoice is sent to the customer.', 'uninvoiced' => 'The invoice is ready, but the email could not be sent.', 'test' => 'The test is sent to ' . (me()['email'] ?? '') . '.', 'notest' => 'The test could not be sent.', 'paid' => 'Saved. This invoice is paid.', 'unpaid' => 'Saved. This invoice is open again.', 'credit' => 'The credit note is made and sent to the customer.', 'creditonly' => 'The credit note is made. The customer did not get an email.', 'password' => 'Your password is saved.', 'prices' => 'The new price list is live.', 'levels' => 'Saved. Every customer on these levels sees the new prices.', 'costs' => 'The new cost prices are in use.', 'estimates' => 'The estimates are saved.', 'dropped' => 'The cost prices are removed. The website uses the estimates again.', 'removed' => 'The example is removed.'][str('ok')] ?? ''; }
 
 /* link to choose a password */
 function login_link($c, $hours) {
@@ -121,9 +121,13 @@ function handle_order() {
   [$lines, $sum, $open] = order_lines(); if (!$lines) return $fail('Add a part to your list first.');
   if (!allowed('order ' . $m['id'], 30, 3600)) return $fail('You placed many orders in a short time. Call us at ' . PHONE . '.', '', 429);
   $v = ['po' => field('po', 40), 'get' => field('get', 60), 'car' => field('car', 140), 'note' => field('note', 2000, true)];
+  $go = str_starts_with($v['get'], 'Deliver'); if (!$go && !str_starts_with($v['get'], 'Pick')) return $fail('Choose if we deliver or if you pick it up.', 'get'); $a = null;
+  if ($go) { [$a, $err, $f] = ship_address() + [null, '', '']; if (!$a) return $fail($err, $f); }
+  $fee = $go ? delivery_fee($sum, $a['prov']) : 0; $o = ['delivery' => $v['get'], 'fee' => $fee, 'total' => $sum + (int) $fee, 'open' => $open, 'ship' => $a ? ship_text($a) : ''];
   $ref = 'JPO-' . date('ymd') . '-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 4));
-  q('INSERT INTO orders(ref,cid,at,po,delivery,car,note,total,open,lines,costs) VALUES(?,?,?,?,?,?,?,?,?,?,?)', [$ref, $m['id'], time(), $v['po'], $v['get'], $v['car'], $v['note'], $sum, $open, json_encode($lines), json_encode(line_costs($lines, my_discounts()))]);
-  $facts = ['Order' => $ref, 'Your order number' => $v['po'], 'Delivery' => $v['get'], 'Vehicle or VIN' => $v['car']]; $rest = [['parts', $lines, totals($sum, $open)]]; if ($v['note'] !== '') $rest[] = ['quote', 'Message', $v['note']];
+  q('INSERT INTO orders(ref,cid,at,po,delivery,car,note,total,open,lines,costs,ship,prov,fee) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)', [$ref, $m['id'], time(), $v['po'], $v['get'], $v['car'], $v['note'], $o['total'], $open, json_encode($lines), json_encode(line_costs($lines, my_discounts())), $o['ship'], $a['prov'] ?? '', $fee]);
+  if ($a) q('UPDATE customers SET ship=? WHERE id=?', [json_encode($a), $m['id']]);
+  $facts = ['Order' => $ref, 'Your order number' => $v['po'], 'Delivery' => $v['get'], 'Deliver to' => str_replace("\n", ', ', $o['ship']), 'Vehicle or VIN' => $v['car']]; $rest = [['parts', $lines, order_totals($o)]]; if ($v['note'] !== '') $rest[] = ['quote', 'Message', $v['note']];
   if (!send_mail(LEAD_TO, "Order $ref, $m[business]", letter("New order from $m[business]", [['facts', ['Business' => $m['business'], 'Name' => $m['name'], 'Phone' => $m['phone'], 'Email' => $m['email']] + $facts], ...$rest, ['button', 'Open the order', base() . "/admin/order?ref=$ref"]]), $m['email'])) error_log("JP order: mail for $ref was not accepted");
   $ok = send_mail($m['email'], "We received your order $ref", letter('We received your order', [['p', "Hello $m[name],"], ['p', 'We check availability and fit and then confirm your order. You do not have to do anything now.'], ['facts', $facts], ...$rest, ['button', 'Follow your order', base() . "/account/order?ref=$ref"]]), EMAIL);
   return [200, ['ok' => true, 'ref' => $ref, 'mail' => $ok, 'order' => "/account/order?ref=$ref"]];
@@ -164,10 +168,11 @@ function handle_admin($path) {
     $o = one('SELECT o.*, c.email, c.name FROM orders o JOIN customers c ON c.id=o.cid WHERE ref=?', [field('ref', 30)]); $s = field('status', 20); if (!$o || !isset(STATUSES[$s])) go('/admin');
     $o = price_open_lines($o); if (!is_array($o)) return $o;
     if ($s === 'done' && $o['open']) return 'Not changed. Fill in the price of every part first, then the invoice can be made.';
+    if ($s === 'done' && $o['fee'] === null) return 'Not changed. Fill in the delivery costs first, or 0 when delivery is free.';
     $new = $s !== $o['status']; if ($new) q('UPDATE orders SET status=? WHERE id=?', [$s, $o['id']]); $o['status'] = $s; if ($s === 'done') make_invoice($o);
     go("/admin/order?ref=$o[ref]&ok=" . (!$new || empty($_POST['tell']) ? 'status' : (tell_customer($o) ? 'told' : 'untold')));
   }
-  $r = handle_pricing($path) ?? handle_invoice($path); if ($r !== null) return $r;
+  $r = handle_pricing($path) ?? handle_delivery($path) ?? handle_invoice($path); if ($r !== null) return $r;
   go('/admin');
 }
 /* price list upload in pieces, so the upload limit of the server does not matter */

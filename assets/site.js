@@ -216,6 +216,13 @@
 
   const box = $('#lines'); if (!box) return;
   const total = l => l.reduce((t, x) => t + (x.p || 0) * x.q, 0);
+  /* the address and the costs when a business customer wants delivery */
+  const ship = $('#ship'), way = $('#r-get'), cost = () => {
+    if (!ship?.isConnected) return; const on = way.value.startsWith('Deliver'), out = $('#fee'), f = JSON.parse(ship.dataset.fee), sum = total(list()), home = $('#r-pr').value === 'ON', x = home ? (f.free != null && sum >= f.free ? 0 : f.on) : f.out;
+    ship.hidden = !on; $$('input, select', ship).forEach(i => i.disabled = !on);
+    out.textContent = 'hidden' in ship.dataset ? 'The delivery costs are on your order.' : x == null ? 'We tell you the delivery costs before we confirm the order.' : x === 0 ? 'Delivery is free for this order.' : `Delivery costs ${money(x)} before tax.` + (home && f.free != null ? ` It is free from ${money(f.free)}, that is ${money(f.free - sum)} more.` : '');
+  };
+  if (ship) { way.addEventListener('change', cost); $('#r-pr').addEventListener('change', cost); }
   const draw = redraw = () => {
     const l = list(); box.replaceChildren();
     if (!l.length) {
@@ -232,6 +239,7 @@
       });
       const s = el('p', null, 'sum'); s.append(el('span', l.some(x => x.p == null) ? 'Total before tax, without the parts on request' : 'Total before tax'), el('span', money(total(l)))); box.append(s);
     }
+    cost();
     if ($('#wa')) $('#wa').href = 'https://wa.me/12896374422' + (l.length ? '?text=' + encodeURIComponent(['Parts request for JP Auto Parts', '', ...l.map(x => `${x.q} x ${x.b} ${x.n}, ${x.d}`)].join('\n').slice(0, 1800)) : '');
   };
   draw();

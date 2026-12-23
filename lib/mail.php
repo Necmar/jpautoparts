@@ -45,6 +45,11 @@ function send_mail($to, $subject, $mail, $reply = '', $files = []) {
 /* totals under a list of parts */
 function totals($sum, $open) { return ['Total before tax' . ($open ? ', without the parts on request' : '') => money($sum)]; }
 
+/* the same for an order, with the delivery costs */
+function order_totals($o) {
+  $r = delivered($o) ? ['Parts' => money($o['total'] - (int) $o['fee']), 'Delivery' => fee_text($o['fee'])] : [];
+  return $r + ['Total before tax' . ($o['open'] || $o['fee'] === null ? ', without the open prices' : '') => money($o['total'])];
+}
 /* what the customer reads when the status of an order changes */
 function status_mail($o, $inv = null) {
   $s = $o['status']; $pick = str_starts_with($o['delivery'], 'Pick');
@@ -55,8 +60,8 @@ function status_mail($o, $inv = null) {
     'cancelled' => ['Your order is cancelled', 'This order does not go ahead. Is that not what you expected? Call us and we look at it with you.'],
     default => ['We received your order', 'We check availability and fit and then confirm your order.'],
   };
-  $facts = ['Order' => $o['ref'], 'Your order number' => $o['po']]; if ($inv) $facts += ['Invoice' => $inv['no'], 'Invoice date' => date('F j, Y', $inv['at'])]; $facts += ['Delivery' => $o['delivery']];
-  $sum = $inv ? ['Subtotal' => money($inv['sub']), $inv['data']['tax'] . ' ' . pct($inv['data']['rate']) => money($inv['taxed']), 'Total' => money($inv['total'])] : totals($o['total'], $o['open']);
+  $facts = ['Order' => $o['ref'], 'Your order number' => $o['po']]; if ($inv) $facts += ['Invoice' => $inv['no'], 'Invoice date' => date('F j, Y', $inv['at'])]; $facts += ['Delivery' => $o['delivery'], 'Deliver to' => str_replace("\n", ', ', $o['ship'])];
+  $sum = $inv ? bill_rows($inv) : order_totals($o);
   $b = [['p', 'Hello' . ($o['name'] ? " $o[name]" : '') . ','], ['p', $text], ['facts', $facts]]; if ($s !== 'cancelled') $b[] = ['parts', json_decode($o['lines'], true) ?: [], $sum]; $b[] = ['button', 'View your order', base() . "/account/order?ref=$o[ref]"];
   return [$title . ($inv ? ", invoice $inv[no]" : ", $o[ref]"), letter($title, $b)];
 }
