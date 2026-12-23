@@ -27,14 +27,14 @@ const POPULAR = ['JP-10103', 'JP-10201', 'JP-10401', 'JP-10501', 'JP-11202', 'JP
 
 function sample_db() {
   $db = new PDO('sqlite::memory:');
-  $db->exec('CREATE TABLE parts(id INTEGER PRIMARY KEY, brand TEXT, pn TEXT, descr TEXT, price INT, yf INT, yt INT, cat TEXT, mk TEXT, md TEXT, hay TEXT, img TEXT); CREATE TABLE vehicles(year INT, make TEXT, model TEXT);');
-  $q = $db->prepare("INSERT INTO parts(brand,pn,descr,price,cat,mk,md,hay,img) VALUES('Sample',?,?,?,?,'','',?,?)");
+  $db->exec('CREATE TABLE parts(id INTEGER PRIMARY KEY, brand TEXT, pn TEXT, descr TEXT, price INT, yf INT, yt INT, cat TEXT, mk TEXT, md TEXT, hay TEXT, img TEXT, title TEXT); CREATE TABLE vehicles(year INT, make TEXT, model TEXT);');
+  $q = $db->prepare("INSERT INTO parts(brand,pn,descr,price,cat,mk,md,hay,img,title) VALUES('Sample',?,?,?,?,'','',?,?,?)");
   $c = 0;
   foreach (SAMPLE as $cat => $list) {
     $c++;
     foreach ($list as $i => $x) {
       [$name, $price, $img] = explode('|', $x) + [2 => $cat]; $pn = sprintf('JP-1%02d%02d', $c, $i + 1);
-      $q->execute([$pn, $name, (int) round($price * 100), $cat, strtoupper("$pn " . str_replace('-', '', $pn) . " $name " . CATS[$cat][0]), $img]);
+      $q->execute([$pn, $name, (int) round($price * 100), $cat, strtoupper("$pn " . str_replace('-', '', $pn) . " $name " . CATS[$cat][0]), $img, $name]);
     }
   }
   return $db;

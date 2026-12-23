@@ -23,8 +23,14 @@ head('Wholesale Auto Parts Toronto | JP Auto Parts', 'Wholesale auto parts for g
 <?php group_tiles(); ?>
 </section>
 
+<section class="need"><div class="wrap">
+<div><h2>Tell us what you need</h2><p>Not sure which part it is? Send us your vehicle and a photo of the old part. The sales desk looks it up and calls you back.</p>
+<p class="tel2">Rather talk? <a href="tel:+14163985555"><?= PHONE ?></a></p></div>
+<?php quick_form('q'); ?>
+</div></section>
+
 <?php $top = sample() ? rows('SELECT * FROM parts WHERE pn IN (' . implode(',', array_fill(0, count(POPULAR), '?')) . ') ORDER BY id', POPULAR) : []; if ($top) { ?>
-<section class="wrap block first">
+<section class="wrap block">
 <h2>Popular parts</h2>
 <?php cards($top); ?>
 </section>

@@ -18,7 +18,7 @@ function img($n) { static $u = []; return $u[$n] ??= asset("img/$n.webp"); }
 /* example hours: only shown on the demo site. Fill in the real ones and drop the demo() check. */
 function hours() { return demo() ? ['Mon to Fri' => '8:00 to 18:00', 'Saturday' => '9:00 to 14:00', 'Sunday' => 'closed'] : []; }
 function pic($r) { return img($r['img'] ?? ($r['cat'] === 'other' ? 'engine-cooling' : $r['cat'])); }
-function add_data($r) { return e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])); }
+function add_data($r) { return e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['title'], 'p' => (int) $r['price']])); }
 function wa($t = '') { return 'https://wa.me/' . WHATSAPP . ($t ? '?text=' . rawurlencode($t) : ''); }
 
 function group_links() { $o = []; foreach (DEPTS as $d) foreach ($d[1] as $k) $o[$k] = CATS[$k][0]; return $o; }
@@ -81,6 +81,7 @@ function foot() { ?>
 <div class="fine"><p>&copy; <?= date('Y') ?> JP Auto Parts</p><p>Prices are in Canadian dollars, plus tax. Vehicle brand names belong to their owners.</p><p><a href="/privacy">Privacy</a></p></div>
 </div></footer>
 <div class="dock"><a href="tel:+14163985555">Call</a><a href="<?= wa('Hi JP Auto Parts, I need a price on: ') ?>">WhatsApp</a><a href="/request">My list <b data-count>0</b></a></div>
+<dialog id="ask" aria-labelledby="ask-t"><div class="ask-top"><h2 id="ask-t">Ask price and availability</h2><button class="close" aria-label="Close">&times;</button></div><p class="ask-part"></p><?php quick_form('a'); ?></dialog>
 <div class="toast" role="status"></div>
 </body>
 </html>
@@ -100,6 +101,7 @@ function finder($year = 0, $make = '', $model = '', $cat = '', $engine = '') {
 <?php $sel('year', 'Year', $years, $year, 'Year'); $sel('make', 'Make', $makes, $make, 'Make'); $sel('model', 'Model', $models, $model, 'Model'); ?>
 <div><label for="f-engine">Engine <small>optional</small></label><select id="f-engine" name="engine"<?= $engines ? '' : ' disabled' ?>><option value=""><?= $engines ? 'Any engine' : 'Engine' ?></option><?php foreach ($engines as $g => $l) { echo '<optgroup label="' . $g . '">'; foreach ($l as [$t, $r]) echo '<option value="' . e($t) . '"' . ($t === $engine ? ' selected' : '') . '>' . e("$t, $r") . '</option>'; echo '</optgroup>'; } ?></select></div>
 <button class="btn">Show parts</button>
+<p class="last" hidden></p>
 </form>
 <?php }
 
@@ -107,10 +109,13 @@ function vin_form() { ?>
 <form class="vin"><label for="vin">Vehicle identification number</label><div><input id="vin" maxlength="17" placeholder="17 characters" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn plain">Look up</button></div><p class="hint" role="status">It is on your ownership and on the driver’s door jamb.</p></form>
 <?php }
 
+/* "Sample" is no brand, on the demo we only show the number */
+function part_no($r) { return $r['brand'] === 'Sample' ? $r['pn'] : brand_name($r['brand']) . ' ' . $r['pn']; }
+function ask_button($r) { return '<button class="ask" data-ask="' . add_data($r) . '">Ask price and availability</button>'; }
 function part_rows($list) { ?>
 <ul class="rows">
 <?php foreach ($list as $r) { ?>
-<li><img src="<?= pic($r) ?>" width="88" height="66" alt="" loading="lazy"><a href="<?= e(part_url($r)) ?>"><strong><?= e($r['descr']) ?></strong><span><?= e($r['brand'] . ' ' . $r['pn']) ?></span></a><span class="price"><?= money($r['price']) ?></span><button class="btn small" data-add="<?= e(json_encode(['b' => $r['brand'], 'n' => $r['pn'], 'd' => $r['descr'], 'p' => (int) $r['price']])) ?>" aria-label="Add <?= e($r['brand'] . ' ' . $r['pn']) ?> to my list">Add</button></li>
+<li><img src="<?= pic($r) ?>" width="88" height="66" alt="" loading="lazy"><div><a href="<?= e(part_url($r)) ?>"><strong><?= e($r['title']) ?></strong><span><?= e(part_no($r)) ?></span></a><?= ask_button($r) ?></div><span class="price"><?= money($r['price']) ?></span><button class="btn small" data-add="<?= add_data($r) ?>" aria-label="Add <?= e($r['title'] . ', ' . part_no($r)) ?> to my list">Add</button></li>
 <?php } ?>
 </ul>
 <?php }
@@ -143,6 +148,23 @@ function group_tiles() { ?>
 </ul>
 <?php }
 
+/* $id keeps the field ids apart: q on the homepage, a in the dialog */
+function quick_form($id) { ?>
+<form class="buy quick" data-send action="/send" method="post" enctype="multipart/form-data" novalidate>
+<input type="hidden" name="kind" value="quick"><input type="hidden" name="part"><input type="hidden" name="items">
+<label for="<?= $id ?>-car">Vehicle or VIN</label><input id="<?= $id ?>-car" name="car" maxlength="140" placeholder="2015 Honda Civic, or 17 characters">
+<label for="<?= $id ?>-note"><?= $id === 'a' ? 'Anything else? <small>optional</small>' : 'Which part do you need?' ?></label><input id="<?= $id ?>-note" name="note" maxlength="600" placeholder="<?= $id === 'a' ? 'Quantity, left or right side' : 'Front brake pads, or a part number' ?>">
+<label for="<?= $id ?>-phone">Phone</label><input id="<?= $id ?>-phone" name="phone" type="tel" autocomplete="tel" maxlength="30">
+<label for="<?= $id ?>-photo">Photo of the old part <small>optional</small></label><input id="<?= $id ?>-photo" name="photo" type="file" accept="image/*">
+<?php trap(); ?>
+<p class="err" role="alert"></p>
+<button class="btn">Send request</button>
+<p>We call you back with price and availability. No order yet. <a href="/privacy">Privacy</a></p>
+</form>
+<?php }
+/* people do not see this field, spam robots fill it in */
+function trap() { echo '<div class="trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>'; }
+
 function lookup() { ?>
 <div class="lookup">
 <div class="tabs" role="tablist" aria-label="Find a part">
@@ -150,14 +172,14 @@ function lookup() { ?>
 </div>
 <div role="tabpanel" id="p-car" aria-labelledby="tab-car"><?php finder(); ?></div>
 <div role="tabpanel" id="p-vin" aria-labelledby="tab-vin" hidden><?php vin_form(); ?></div>
-<div role="tabpanel" id="p-num" aria-labelledby="tab-num" hidden><form class="num" action="/parts" role="search"><label for="hq">Part number or name</label><div><input id="hq" name="q" type="search" placeholder="1355076R or alternator" required><button class="btn">Show parts</button></div></form></div>
+<div role="tabpanel" id="p-num" aria-labelledby="tab-num" hidden><form class="num" action="/parts" role="search"><label for="hq">Part number or name</label><div><input id="hq" name="q" type="search" placeholder="1355076R or alternator" required><button class="btn">Show parts</button></div><p class="hint">More than one number? <a href="/request#paste">Paste your whole list</a></p></form></div>
 </div>
 <?php }
 
 function cards($list) { ?>
 <ul class="cards">
 <?php foreach ($list as $r) { ?>
-<li><a href="<?= e(part_url($r)) ?>"><img src="<?= pic($r) ?>" width="800" height="600" alt="" loading="lazy"><b><?= e($r['descr']) ?></b><span><?= e($r['pn']) ?></span></a><div><span class="price"><?= money($r['price']) ?></span><button class="btn plain small" data-add="<?= add_data($r) ?>" aria-label="Add <?= e($r['descr']) ?> to my list">Add</button></div></li>
+<li><a href="<?= e(part_url($r)) ?>"><img src="<?= pic($r) ?>" width="800" height="600" alt="" loading="lazy"><b><?= e($r['title']) ?></b><span><?= e(part_no($r)) ?></span></a><?= ask_button($r) ?><div><span class="price"><?= money($r['price']) ?></span><button class="btn plain small" data-add="<?= add_data($r) ?>" aria-label="Add <?= e($r['title']) ?> to my list">Add</button></div></li>
 <?php } ?>
 </ul>
 <?php }

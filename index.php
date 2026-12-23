@@ -1,6 +1,8 @@
 <?php
 define('JP', 1);
+date_default_timezone_set('America/Toronto');
 require __DIR__ . '/lib/data.php';
+require __DIR__ . '/lib/names.php';
 require __DIR__ . '/lib/sample.php';
 require __DIR__ . '/lib/layout.php';
 
@@ -16,6 +18,12 @@ if (in_array($path, ['api/makes', 'api/models', 'api/engines'], true)) {
   header('Cache-Control: public, max-age=86400');
   echo json_encode(match ($path) { 'api/makes' => makes_for($y), 'api/models' => models_for($y, str('make')), default => (object) engines_for($y, str('make'), str('model')) });
   exit;
+}
+if ($path === 'send' || $path === 'api/match') {
+  require __DIR__ . '/lib/send.php';
+  [$code, $out] = $path === 'send' ? handle_request() : [200, match_numbers()];
+  http_response_code($code); header('Content-Type: application/json'); header('Cache-Control: no-store');
+  exit(json_encode($out));
 }
 if ($path === 'sitemap.xml') {
   header('Content-Type: application/xml');

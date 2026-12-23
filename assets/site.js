@@ -45,9 +45,12 @@
     const b = e.target.closest('[data-add]'); if (!b) return;
     const p = JSON.parse(b.dataset.add), l = list(), hit = l.find(x => x.b === p.b && x.n === p.n);
     hit ? hit.q++ : l.push({ ...p, q: 1 }); save(l);
-    const t = $('.toast'); t.textContent = `${p.b === 'Sample' ? p.d : p.b + ' ' + p.n} added to your list`; t.classList.add('on');
+    const t = $('.toast'); t.textContent = `${p.d.split(',')[0]} added to your list`; t.classList.add('on');
     clearTimeout(timer); timer = setTimeout(() => t.classList.remove('on'), 2500);
   });
+
+  const carText = c => `${c.year} ${c.make} ${c.model}` + (c.engine ? `, ${c.engine}` : '');
+  const remember = (c, vin) => { store.set('jp-vehicle', c); store.set('jp-car', carText(c) + (vin ? `, VIN ${vin}` : '')); };
 
   $$('.finder').forEach(f => {
     const { year, make, model, engine } = f.elements; let job = 0;
@@ -71,8 +74,22 @@
       const g = Object.entries(v); engine.options[0].text = g.length ? 'Any engine' : 'Tell us when you order'; engine.disabled = !g.length;
       g.forEach(([fuel, l]) => { const o = document.createElement('optgroup'); o.label = fuel; l.forEach(([t, r]) => o.append(new Option(`${t}, ${r}`, t))); engine.append(o); });
     };
-    f.addEventListener('submit', () => store.set('jp-car', `${year.value} ${make.value} ${model.value}` + (engine.value ? `, ${engine.value}` : '')));
-    if (year.value && !make.value) year.onchange();
+    f.addEventListener('submit', () => remember({ year: year.value, make: make.value, model: model.value, engine: engine.value }));
+    const car = store.get('jp-vehicle', null), last = $('.last', f);
+    if (year.value) { if (!make.value) year.onchange(); return; }
+    if (!car?.year) return;
+    (async () => {
+      const set = (sel, v) => { if (![...sel.options].some(o => o.value === v)) return false; sel.value = v; return true; };
+      if (!set(year, String(car.year))) return;
+      if (!await load(make, 'makes', { year: car.year }, 'Make') || !set(make, car.make)) return;
+      if (!await load(model, 'models', { year: car.year, make: car.make }, 'Model')) return;
+      if (!set(model, car.model)) return;
+      await model.onchange(); if (car.engine) set(engine, car.engine);
+      const b = el('button', 'Clear'); b.type = 'button';
+      b.onclick = () => { store.set('jp-vehicle', null); store.set('jp-car', ''); last.hidden = true; year.value = ''; year.onchange(); year.focus(); };
+      last.replaceChildren('This is the vehicle you chose last time. ', b); last.hidden = false;
+      [year, make, model].forEach(s => s.addEventListener('change', () => last.hidden = true, { once: true }));
+    })();
   });
 
   $('.vin')?.addEventListener('submit', async e => {
@@ -85,49 +102,110 @@
       const d = (await (await fetch(`https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/${v}?format=json`)).json()).Results[0];
       if (!d.Make || !d.ModelYear || !d.Model) return say('We could not read this VIN. Check it, or choose your vehicle above.', true);
       const mk = { BMW: 'BMW', GMC: 'GMC', MINI: 'MINI' }[d.Make] || d.Make.toLowerCase().replace(/(^|[ -])\w/g, c => c.toUpperCase());
-      store.set('jp-car', `${d.ModelYear} ${mk} ${d.Model}, VIN ${v}`);
       const l = parseFloat(d.DisplacementL), eng = l ? `${l.toFixed(1)}L${d.EngineCylinders ? ` ${d.EngineCylinders}-cyl` : ''}` : '';
+      remember({ year: d.ModelYear, make: mk, model: d.Model, engine: eng }, v);
       location.href = '/parts?' + new URLSearchParams({ year: d.ModelYear, make: mk, model: d.Model, ...(eng && { engine: eng }) });
     } catch { say('The VIN service does not answer. Choose your vehicle above, or call us.', true); }
   });
 
-  const deliver = (e, subject, text) => {
-    if (e.submitter?.value === 'mail') location.href = `mailto:info@jpparts.ca?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
-    else window.open('https://wa.me/12896374422?text=' + encodeURIComponent(text), '_blank', 'noopener');
+  /* photos from a phone are often 5 MB or more: make them smaller before sending */
+  const shrink = async file => {
+    try {
+      const img = await createImageBitmap(file, { imageOrientation: 'from-image' }), k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      return await new Promise(ok => c.toBlob(b => ok(b && b.size < file.size ? b : file), 'image/jpeg', .85));
+    } catch { return file; }
   };
-  $('#trade')?.addEventListener('submit', e => {
-    e.preventDefault();
-    const v = id => $('#t-' + id).value.trim(), err = $('.err'), miss = ['biz', 'name', 'phone'].find(k => !v(k)); err.textContent = '';
-    if (miss) { err.textContent = 'Fill in your business name, your name and a phone number.'; $('#t-' + miss).focus(); return; }
-    deliver(e, 'Trade pricing request from ' + v('biz'), ['Trade pricing request for JP Auto Parts', '', 'Business: ' + v('biz'), 'Type: ' + v('type'), 'Name: ' + v('name'), 'Phone: ' + v('phone'), v('note') && '\nWe buy most: ' + v('note')].filter(x => x || x === '').join('\n').trim());
+  let redraw = null;
+  $$('[data-send]').forEach(f => {
+    if (f.elements.car && !f.elements.car.value) f.elements.car.value = store.get('jp-car', '');
+    f.addEventListener('input', e => e.target.removeAttribute('aria-invalid'));
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      const b = $('.btn:not(.plain)', f), err = $('.err', f), kind = f.elements.kind.value; if (b.disabled) return;
+      $$('[aria-invalid]', f).forEach(x => x.removeAttribute('aria-invalid'));
+      err.textContent = ''; b.disabled = true; b.textContent = 'Sending';
+      if (kind === 'list') f.elements.items.value = JSON.stringify(list().map(x => ({ b: x.b, n: x.n, q: x.q })));
+      const d = new FormData(f), file = f.elements.photo?.files[0];
+      if (file) { const s = await shrink(file); d.set('photo', s, s === file ? file.name : 'photo.jpg'); }
+      let a; try { a = await (await fetch('/send', { method: 'POST', body: d })).json(); } catch { a = { error: 'Your request did not go through. Check your connection, or call 416-398-5555.' }; }
+      if (!a.ok) {
+        err.textContent = a.error; b.disabled = false; b.textContent = 'Send request';
+        const x = a.field && f.elements[a.field]; if (x) { x.setAttribute('aria-invalid', 'true'); x.focus(); } return;
+      }
+      if (kind === 'list') { save([]); redraw?.(); }
+      const done = el('div', null, 'sent'), h = el('h2', 'Request sent'); h.tabIndex = -1;
+      done.append(h, el('p', 'Thank you. The sales desk checks it and contacts you.'), el('p', `Your reference: ${a.ref}`, 'ref'));
+      if (a.mail) done.append(el('p', 'We also sent you a confirmation by email.'));
+      const call = el('p', 'Questions? Call '), t = el('a', '416-398-5555'); t.href = 'tel:+14163985555'; call.append(t); done.append(call);
+      f.replaceChildren(done); h.focus();
+    });
   });
 
+  const ask = $('#ask'), askForm = ask.querySelector('form'), blank = [...askForm.childNodes];
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-ask]'); if (!b) return;
+    const p = JSON.parse(b.dataset.ask); askForm.replaceChildren(...blank);
+    const s = $('.btn', askForm); s.disabled = false; s.textContent = 'Send request'; $('.err', askForm).textContent = ''; askForm.elements.note.value = '';
+    askForm.elements.part.value = `${p.b === 'Sample' ? '' : p.b + ' '}${p.n}, ${p.d}`; askForm.elements.items.value = JSON.stringify([{ b: p.b, n: p.n, q: 1 }]);
+    askForm.elements.car.value = store.get('jp-car', '');
+    $('.ask-part').replaceChildren(el('b', p.d), `${p.b === 'Sample' ? '' : p.b + ' '}${p.n}`); ask.showModal();
+  });
+  $('.close', ask).onclick = () => ask.close();
+  ask.addEventListener('click', e => { if (e.target === ask) ask.close(); });
+
   const box = $('#lines'); if (!box) return;
-  const draw = () => {
+  const total = l => l.reduce((t, x) => t + (x.p || 0) * x.q, 0);
+  const draw = redraw = () => {
     const l = list(); box.replaceChildren();
     if (!l.length) {
       const p = el('p', 'Your list is empty. '), a = el('a', 'Browse parts'); a.href = '/parts';
-      p.append(a, ', or describe what you need in the form.'); box.append(p); return;
+      p.append(a, ', paste part numbers below, or describe what you need in the form.'); box.append(p);
+    } else {
+      l.forEach((x, i) => {
+        const name = `${x.b && x.b !== 'Sample' ? x.b + ' ' : ''}${x.n}`, r = el('div', null, 'line'), d = el('div'), q = el('input'), rm = el('button', 'Remove');
+        d.append(el('strong', x.d), name);
+        q.type = 'number'; q.min = 1; q.max = 999; q.value = x.q; q.setAttribute('aria-label', `Quantity of ${name}`);
+        q.onchange = () => { l[i].q = Math.min(999, Math.max(1, parseInt(q.value) || 1)); save(l); draw(); };
+        rm.type = 'button'; rm.setAttribute('aria-label', `Remove ${name}`); rm.onclick = () => { l.splice(i, 1); save(l); draw(); };
+        r.append(d, q, el('span', x.p == null ? 'On request' : money(x.p * x.q), 'price'), rm); box.append(r);
+      });
+      const s = el('p', null, 'sum'); s.append(el('span', l.some(x => x.p == null) ? 'Total before tax, without the parts on request' : 'Total before tax'), el('span', money(total(l)))); box.append(s);
     }
-    l.forEach((x, i) => {
-      const r = el('div', null, 'line'), d = el('div'), q = el('input'), rm = el('button', 'Remove');
-      d.append(el('strong', x.d), `${x.b} ${x.n}`);
-      q.type = 'number'; q.min = 1; q.max = 99; q.value = x.q; q.setAttribute('aria-label', `Quantity of ${x.b} ${x.n}`);
-      q.onchange = () => { l[i].q = Math.min(99, Math.max(1, parseInt(q.value) || 1)); save(l); draw(); };
-      rm.type = 'button'; rm.setAttribute('aria-label', `Remove ${x.b} ${x.n}`); rm.onclick = () => { l.splice(i, 1); save(l); draw(); };
-      r.append(d, q, el('span', money(x.p * x.q), 'price'), rm); box.append(r);
-    });
-    const s = el('p', null, 'sum'); s.append(el('span', 'Total before tax'), el('span', money(l.reduce((t, x) => t + x.p * x.q, 0)))); box.append(s);
+    $('#wa').href = 'https://wa.me/12896374422' + (l.length ? '?text=' + encodeURIComponent(['Parts request for JP Auto Parts', '', ...l.map(x => `${x.q} x ${x.b} ${x.n}, ${x.d}`)].join('\n').slice(0, 1800)) : '');
   };
   draw();
-  const f = $('#send'), val = id => $('#r-' + id).value.trim(); $('#r-car').value = store.get('jp-car', '');
-  f.addEventListener('submit', e => {
-    e.preventDefault();
-    const l = list(), err = $('.err'); err.textContent = '';
-    if (!val('name') || !val('phone')) { err.textContent = 'Fill in your name and phone number so we can answer.'; $(val('name') ? '#r-phone' : '#r-name').focus(); return; }
-    if (!l.length && !val('note')) { err.textContent = 'Add a part, or describe what you need.'; $('#r-note').focus(); return; }
-    const t = ['Parts request for JP Auto Parts', '', val('biz') && 'Business: ' + val('biz'), 'Name: ' + val('name'), 'Phone: ' + val('phone'), val('car') && 'Vehicle: ' + val('car'), val('get'), '',
-      ...l.map(x => `${x.q} x ${x.b} ${x.n}, ${x.d}, ${money(x.p)} each`), l.length ? 'Total before tax: ' + money(l.reduce((s, x) => s + x.p * x.q, 0)) : null, val('note') ? '\n' + val('note') : null].filter(x => x || x === '').join('\n');
-    deliver(e, 'Parts request from ' + (val('biz') || val('name')), t);
-  });
+
+  /* "1355076R 4", "4 x 1355076R", "1355076R;4" or two columns from Excel */
+  const parse = t => t.split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(s => {
+    let m;
+    if ((m = s.match(/^(\d{1,3})\s*(?:x|×|pcs?)\s+(.+)$/i))) return { n: m[2].trim(), q: +m[1] };
+    if ((m = s.match(/^(.*?\S)(?:\s*[\t;,]\s*|\s+(?:x|×)?\s*|\s*×\s*)(\d{1,3})\s*(?:x|pcs?)?$/i))) return { n: m[1].trim(), q: +m[2] };
+    return { n: s, q: 1 };
+  }).map(x => ({ n: x.n.slice(0, 40), q: Math.max(1, x.q) })).slice(0, 200);
+  const put = p => { const l = list(), hit = l.find(x => x.b === p.b && x.n === p.n); hit ? hit.q = Math.min(999, hit.q + p.q) : l.push(p); save(l); draw(); };
+  $('#check').onclick = async () => {
+    const t = $('#bulk'), out = $('.found'), b = $('#check'); let want = parse(t.value);
+    if (!want.length) { out.replaceChildren(el('p', 'Paste at least one part number.')); t.focus(); return; }
+    b.disabled = true;
+    const ask = async w => (await fetch('/api/match', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(w) })).json();
+    let hits;
+    try {
+      hits = await ask(want);
+      /* "AB 12" can be one number instead of a number and a quantity */
+      const whole = want.map((x, i) => ({ n: hits[i].length || x.q === 1 ? '' : `${x.n} ${x.q}`, q: 1 }));
+      if (whole.some(x => x.n)) (await ask(whole)).forEach((h, i) => { if (h.length) { hits[i] = h; want[i] = whole[i]; } });
+    } catch { out.replaceChildren(el('p', 'The part numbers could not be checked. Try again, or put them in the form.')); b.disabled = false; return; }
+    let ok = 0; const open = [], none = [];
+    want.forEach((x, i) => { const h = hits[i]; if (h.length === 1) { put({ ...h[0], q: x.q }); ok++; } else if (h.length) open.push([x, h]); else { put({ b: '', n: x.n, d: 'Part number we check for you', p: null, q: x.q }); none.push(x.n); } });
+    out.replaceChildren(); b.disabled = false; t.value = '';
+    if (ok) out.append(el('p', `${ok} part ${ok === 1 ? 'number' : 'numbers'} added to your list.`));
+    if (none.length) out.append(el('p', `Not in our price list: ${none.join(', ')}. They are on your list and the sales desk checks them for you.`));
+    open.forEach(([x, h]) => {
+      const g = el('div', null, 'choice'); g.append(el('p', `${x.n} is available from ${h.length} brands. Which one do you want?`));
+      h.forEach(p => { const c = el('button', `${p.b}, ${p.d}, ${money(p.p)}`, 'btn plain small'); c.type = 'button'; c.onclick = () => { put({ ...p, q: x.q }); g.replaceChildren(el('p', `${p.b} ${p.n} added to your list.`)); }; g.append(c); });
+      out.append(g);
+    });
+  };
 })();
