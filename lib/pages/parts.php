@@ -27,7 +27,7 @@ if ($start) {
 <div class="wrap shop">
 <?php lookup(); ?>
 <h2 class="sub">Product groups</h2>
-<?php groups(array_values(array_diff(array_keys(CATS), ['other'])), cat_counts()); ?>
+<?php departments(); ?>
 <h2 class="sub">Makes</h2>
 <ul class="makes">
 <?php $main = ['Acura','Audi','BMW','Buick','Cadillac','Chevrolet','Chrysler','Dodge','Ford','GMC','Honda','Hyundai','Infiniti','Jeep','Kia','Lexus','Lincoln','Mazda','Mercedes-Benz','MINI','Mitsubishi','Nissan','Porsche','Ram','Subaru','Suzuki','Tesla','Toyota','Volkswagen','Volvo']; $li = fn($m) => '<li><a href="' . e(url('/parts', ['make' => $m])) . '">' . e($m) . '</a></li>'; echo implode('', array_map($li, $main)); ?>
@@ -41,8 +41,8 @@ band($title, $engine ? "Engine: $engine" : '', '<p class="crumb"><a href="/parts
 <div class="cols">
 <aside><details open><summary>Product groups</summary><ul>
 <li><a href="<?= e(url('/parts', ['page' => ''] + $keep)) ?>"<?= $cat ? '' : ' aria-current="page"' ?>>All product groups</a></li>
-<?php foreach (CATS as $k => [$n]) echo '<li><a href="' . e(url("/parts/$k", $keep)) . '"' . ($k === $cat ? ' aria-current="page"' : '') . '>' . e($n) . '</a></li>'; ?>
-</ul></details></aside>
+</ul>
+<?php foreach (DEPTS as [$dept, , $in]) { echo '<b>' . e($dept) . '</b><ul>'; foreach ($in as $k => $_) echo '<li><a href="' . e(url("/parts/$k", $keep)) . '"' . ($k === $cat ? ' aria-current="page"' : '') . '>' . e(CATS[$k][0]) . '</a></li>'; echo '</ul>'; } ?></details></aside>
 <div>
 <?php if (!db()) { ?>
 <div class="empty"><h2>Ask the sales desk</h2><p><?= $car ? 'Send us the parts you need for the ' . e($car) . '. We answer with price and availability.' : 'Send us part numbers or a description. We answer with price and availability.' ?></p><p><a class="btn" href="/request">Request a price</a> <a class="btn plain" href="tel:+14163985555">Call <?= PHONE ?></a></p></div>
