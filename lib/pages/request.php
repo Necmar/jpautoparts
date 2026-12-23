@@ -9,9 +9,23 @@ head('My parts list | JP Auto Parts', 'Send your parts list to JP Auto Parts in 
 <label for="bulk">Part numbers and quantities</label><textarea id="bulk" rows="6" spellcheck="false" placeholder="<?= sample() ? "JP-10101  4\nJP-10201  2" : "1355076R  4\nKC90334B  2" ?>"></textarea>
 <button class="btn plain" type="button" id="check">Add these to my list</button>
 <div class="found" role="status"></div></section></div>
+<?php if ($m = buyer()) { ?>
+<form class="buy" id="send" data-send action="/send" method="post" novalidate>
+<h2>Place your order</h2>
+<p>For <?= e($m['business']) ?>, with your own prices. We confirm availability before you pay anything.</p>
+<input type="hidden" name="kind" value="order"><input type="hidden" name="items"><?= csrf() ?>
+<label for="r-po">Your order number <small>optional</small></label><input id="r-po" name="po" maxlength="40">
+<label for="r-car">Vehicle or VIN <small>optional</small></label><input id="r-car" name="car" maxlength="140" placeholder="2015 Honda Civic">
+<label for="r-get">How do you want to get it?</label><select id="r-get" name="get"><option>Pick up at the shop</option><option>Deliver it, within two days</option></select>
+<label for="r-note">Anything else? <small>optional</small></label><textarea id="r-note" name="note" rows="3" maxlength="2000" placeholder="Delivery address, left or right side"></textarea>
+<p class="err" role="alert"></p>
+<button class="btn">Place order</button>
+<p>You get a confirmation by email and can follow the order in <a href="/account">your account</a>.</p>
+</form>
+<?php } else { ?>
 <form class="buy" id="send" data-send action="/send" method="post" novalidate>
 <h2>Send it to the sales desk</h2>
-<p>This is a request, not an order. Nothing is charged.</p>
+<p>This is a request, not an order. Nothing is charged. Business customer? <a href="/login?next=/request">Log in to order with your prices</a>.</p>
 <input type="hidden" name="kind" value="list"><input type="hidden" name="items">
 <label for="r-name">Your name</label><input id="r-name" name="name" autocomplete="name" maxlength="80">
 <label for="r-biz">Business name <small>optional</small></label><input id="r-biz" name="biz" autocomplete="organization" maxlength="80">
@@ -25,6 +39,7 @@ head('My parts list | JP Auto Parts', 'Send your parts list to JP Auto Parts in 
 <button class="btn">Send request</button>
 <p>Rather use WhatsApp? <a id="wa" href="<?= wa() ?>" target="_blank" rel="noopener">Send your list there</a>. <a href="/privacy">Privacy</a></p>
 </form>
+<?php } ?>
 </div>
 </div>
 <?php foot();
