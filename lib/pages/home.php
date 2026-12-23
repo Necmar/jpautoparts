@@ -20,7 +20,7 @@ head('Wholesale Auto Parts Toronto | JP Auto Parts', 'Wholesale auto parts for g
 
 <section class="wrap block">
 <h2>Product groups</h2>
-<?php departments(); ?>
+<?php group_tiles(); ?>
 </section>
 
 <?php $top = sample() ? rows('SELECT * FROM parts WHERE pn IN (' . implode(',', array_fill(0, count(POPULAR), '?')) . ') ORDER BY id', POPULAR) : []; if ($top) { ?>
