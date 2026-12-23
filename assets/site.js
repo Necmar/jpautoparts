@@ -214,6 +214,15 @@
     } catch (x) { out.textContent = typeof x === 'string' ? x : 'The upload was interrupted. Try again.'; b.disabled = false; }
   }));
 
+  /* the order form of the sales desk */
+  const phone = $('.phone');
+  if (phone) {
+    const way = $('#r-get'), ship = $('#ship'), who = $('#n-c'), set = { street: '#r-st', city: '#r-ci', prov: '#r-pr', postal: '#r-pc' };
+    const show = () => { const on = way.value.startsWith('Deliver'); ship.hidden = !on; $$('input, select', ship).forEach(i => i.disabled = !on); };
+    const fill = () => { const a = JSON.parse(who.selectedOptions[0]?.dataset.ship || '{}'); Object.entries(set).forEach(([k, s]) => $(s).value = a[k] ?? (k === 'prov' ? 'ON' : '')); };
+    way.addEventListener('change', show); who.addEventListener('change', fill); show(); if (who.value && !$('#r-st').value) fill();
+  }
+
   const box = $('#lines'); if (!box) return;
   const total = l => l.reduce((t, x) => t + (x.p || 0) * x.q, 0);
   /* the address and the costs when a business customer wants delivery */
