@@ -20,6 +20,7 @@ const SAMPLE = [
   'filters' => ['Oil filter|8.45|oil-filter', 'Engine air filter|16.20', 'Performance air filter|48.00', 'Transmission filter kit|31.90|oil-filter', 'Oil filter, heavy duty|13.75|oil-filter', 'Air filter, heavy duty|27.60'],
   'exhaust' => ['Catalytic converter, direct fit|318.00', 'Muffler|92.40', 'Exhaust manifold gasket|14.85', 'Flex pipe|26.30', 'Exhaust hanger|6.40', 'Front exhaust pipe|87.10'],
   'lighting' => ['Headlight assembly, left|146.00', 'Headlight assembly, right|146.00', 'Fog light, pair|58.50', 'LED bulb H11, pair|34.90', 'Headlight bulb H7|9.95', 'Turn signal lamp|21.40'],
+  'other' => ['Battery terminal set|8.60|battery', 'Fuse assortment, blade type|11.95|battery', 'Hose clamp set|13.20|hero-parts', 'Vacuum hose, 3 m|9.40|hero-parts', 'Gasket maker, 85 g|12.75|engine-cooling', 'Bolt and clip kit|17.30|hero-parts'],
 ];
 /* shown on the homepage */
 const POPULAR = ['JP-10103', 'JP-10201', 'JP-10401', 'JP-10501', 'JP-11202', 'JP-11401', 'JP-11201', 'JP-10405'];
