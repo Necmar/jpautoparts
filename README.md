@@ -25,7 +25,8 @@ profit and margin: never print them on a page for visitors or customers.
 
 ## Email and invoices
 `lib/mail.php` has one layout for all emails. `lib/invoices.php` makes a PDF invoice when an order gets the status
-Completed and keeps it in `jpautoparts-data/invoices`. The PDF is made with FPDF (`lib/fpdf`, free licence).
+Completed and keeps it in `jpautoparts-data/invoices`. `lib/credits.php` has payments and credit notes. `lib/delivery.php` has
+the delivery costs and the pages with rules: the texts in it are drafts until an admin approves them on `/admin/delivery`. The PDF is made with FPDF (`lib/fpdf`, free licence).
 
 ## Business accounts
 `lib/auth.php`: log in, customers, orders. Everything is in `jpautoparts-data/accounts.sqlite`.
