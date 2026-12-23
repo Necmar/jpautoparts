@@ -27,6 +27,14 @@ const CATS = [
   'other' => ['Other parts', ''],
 ];
 
+/* departments: name, photo, product groups with examples */
+const DEPTS = [
+  ['Brakes & chassis', 'brakes', ['brakes' => 'Pads, discs, calipers, drums', 'suspension' => 'Struts, shocks, control arms, springs', 'steering' => 'Tie rods, racks, power steering pumps', 'wheel-bearings' => 'Hub assemblies, wheel bearings']],
+  ['Engine & drivetrain', 'engine-cooling', ['engine-cooling' => 'Timing, water pumps, thermostats', 'fuel-system' => 'Fuel pumps, injectors, throttle bodies', 'exhaust' => 'Catalytic converters, manifolds, mufflers', 'filters' => 'Oil, air, cabin and fuel filters', 'drivetrain' => 'CV axles, clutches, transmission parts']],
+  ['Electrical & lighting', 'lighting', ['alternators-starters' => 'Alternators, starters, batteries', 'sensors-ignition' => 'Oxygen sensors, coils, spark plugs', 'lighting' => 'Headlights, tail lights, fog lights, bulbs']],
+  ['Body & climate', 'body-windows', ['body-windows' => 'Window regulators, mirrors, lift supports', 'ac-heating' => 'Compressors, condensers, blower motors', 'other' => 'Everything that fits no other group']],
+];
+
 function category_of($desc) {
   foreach (CATS as $slug => [$n, $re]) if ($re !== '' && preg_match("/$re/", $desc)) return $slug;
   return 'other';

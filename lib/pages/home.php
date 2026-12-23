@@ -1,5 +1,4 @@
 <?php if (!defined('JP')) exit;
-$n = cat_counts();
 head('Wholesale Auto Parts Toronto | JP Auto Parts', 'Wholesale auto parts for garages, body shops, dealers and fleets in Toronto. More than 91,000 part numbers. Look up by vehicle, VIN or part number, or call 416-398-5555.', '/', [
   '@type' => 'AutoPartsStore', 'name' => 'JP Auto Parts', 'description' => 'Wholesale auto parts supplier in Toronto', 'url' => base() . '/', 'image' => base() . img('hero-parts'), 'telephone' => '+1-416-398-5555', 'faxNumber' => '+1-416-398-5556', 'email' => EMAIL,
   'address' => ['@type' => 'PostalAddress', 'streetAddress' => '4471 Chesswood Drive', 'addressLocality' => 'Toronto', 'addressRegion' => 'ON', 'postalCode' => 'M3J 2C3', 'addressCountry' => 'CA']]); ?>
@@ -21,8 +20,7 @@ head('Wholesale Auto Parts Toronto | JP Auto Parts', 'Wholesale auto parts for g
 
 <section class="wrap block">
 <h2>Product groups</h2>
-<?php groups(['brakes', 'suspension', 'engine-cooling', 'alternators-starters', 'sensors-ignition', 'steering', 'ac-heating', 'body-windows'], $n); ?>
-<p class="more"><a class="btn plain" href="/parts">See all product groups</a></p>
+<?php departments(); ?>
 </section>
 
 <?php $top = sample() ? rows('SELECT * FROM parts WHERE pn IN (' . implode(',', array_fill(0, count(POPULAR), '?')) . ') ORDER BY id', POPULAR) : []; if ($top) { ?>
